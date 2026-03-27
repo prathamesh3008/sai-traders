@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Admin Dashboard | Sai Traders</title>
+    <!-- Fonts -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
+    <!-- Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <!-- Charts -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <!-- Styles -->
+    <link rel="stylesheet" href="/style.css">
+</head>
+<body class="admin-layout">
+    
+    <!-- Sidebar -->
+    <aside class="sidebar">
+        <div class="sidebar-header">
+            <div class="logo">SAI <span>TRADERS</span></div>
+        </div>
+        <ul class="sidebar-menu">
+            <li><a href="#" class="active" onclick="showSection('overview', this)"><i data-lucide="layout-dashboard"></i> <span>Overview</span></a></li>
+            <li><a href="#" onclick="showSection('products', this)"><i data-lucide="package"></i> <span>Products</span></a></li>
+            <li><a href="#" onclick="showSection('orders', this)"><i data-lucide="shopping-cart"></i> <span>Orders</span></a></li>
+            <li><a href="/admin/logout"><i data-lucide="log-out"></i> <span>Logout</span></a></li>
+        </ul>
+    </aside>
+
+    <!-- Main Content -->
+    <main class="main-content">
+        <!-- Top Header -->
+        <header class="admin-header">
+            <h2 id="section-title">Dashboard Overview</h2>
+            <div class="admin-user">
+                <span>Welcome, Admin</span>
+                <a href="/" target="_blank" class="btn-sm btn-edit" style="text-decoration: none; margin-left: 15px;">View Site</a>
+            </div>
+        </header>
+
+        <!-- Section: Overview -->
+        <div id="section-overview" class="dashboard-section">
+            <!-- Stats Grid -->
+            <div class="stats-grid">
+                <div class="stat-card">
+                    <div class="stat-icon icon-products"><i data-lucide="package"></i></div>
+                    <div class="stat-info">
+                        <h3>Total Products</h3>
+                        <p id="stat-total-products">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon icon-orders"><i data-lucide="shopping-bag"></i></div>
+                    <div class="stat-info">
+                        <h3>Total Orders</h3>
+                        <p id="stat-total-orders">0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon icon-revenue"><i data-lucide="indian-rupee"></i></div>
+                    <div class="stat-info">
+                        <h3>Total Revenue</h3>
+                        <p id="stat-total-revenue">₹0</p>
+                    </div>
+                </div>
+                <div class="stat-card">
+                    <div class="stat-icon icon-stock"><i data-lucide="alert-triangle"></i></div>
+                    <div class="stat-info">
+                        <h3>Low Stock</h3>
+                        <p id="stat-low-stock">0</p>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Charts Grid -->
+            <div class="charts-grid">
+                <div class="chart-container">
+                    <h3>Sales Overview</h3>
+                    <canvas id="salesChart"></canvas>
+                </div>
+                <div class="chart-container">
+                    <h3>Top Products</h3>
+                    <canvas id="productsChart"></canvas>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section: Products -->
+        <div id="section-products" class="dashboard-section" style="display: none;">
+            <div class="admin-card">
+                <div class="admin-card-header">
+                    <h3>Inventory Management</h3>
+                    <button class="btn-sm btn-add" onclick="openProductModal('add')"><i data-lucide="plus"></i> Add Product</button>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table class="custom-table">
+                        <thead>
+                            <tr>
+                                <th>Product</th>
+                                <th>Price (₹/kg)</th>
+                                <th>Stock (kg)</th>
+                                <th>Status</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-product-list">
+                            <!-- Products loaded via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+        <!-- Section: Orders -->
+        <div id="section-orders" class="dashboard-section" style="display: none;">
+            <div class="admin-card">
+                <div class="admin-card-header">
+                    <h3>Recent Orders</h3>
+                    <div class="actions">
+                        <input type="text" id="order-search" placeholder="Search orders..." class="search-input" style="width: 200px; margin-right: 10px;" onkeyup="searchOrders()">
+                        <button class="btn-sm btn-edit" onclick="exportOrders()"><i data-lucide="download"></i> Export CSV</button>
+                    </div>
+                </div>
+                <div style="overflow-x: auto;">
+                    <table class="custom-table">
+                        <thead>
+                            <tr>
+                                <th>Order ID</th>
+                                <th>Customer</th>
+                                <th>Product Details</th>
+                                <th>Total Price</th>
+                                <th>Status</th>
+                                <th>Date</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="admin-order-list">
+                            <!-- Orders loaded via JS -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Product Modal -->
+    <div id="product-modal" class="modal">
+        <div class="modal-content">
+            <span class="modal-close" onclick="closeModal('product-modal')">&times;</span>
+            <h3 id="product-modal-title">Add Product</h3>
+            <form id="product-form" style="margin-top: 20px;">
+                <input type="hidden" id="p-id">
+                <div class="form-group" style="margin-bottom: 15px;">
+                    <label>Name</label>
+                    <input type="text" id="p-name" required class="search-input">
+                </div>
+                <div class="form-group" style="margin-bottom: 15px;">
+                    <label>Price (₹/kg)</label>
+                    <input type="number" id="p-price" required class="search-input">
+                </div>
+                <div class="form-group" style="margin-bottom: 15px;">
+                    <label>Stock (kg)</label>
+                    <input type="number" id="p-stock" required class="search-input">
+                </div>
+                <div class="form-group" style="margin-bottom: 20px;">
+                    <label>Image URL</label>
+                    <input type="text" id="p-image" placeholder="https://..." class="search-input">
+                </div>
+                <button type="submit" class="btn-primary" style="width: 100%;">Save Product</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- Order Details Modal -->
+    <div id="order-modal" class="modal">
+        <div class="modal-content modal-lg">
+            <span class="modal-close" onclick="closeModal('order-modal')">&times;</span>
+            <h3>Order Details #<span id="order-id-display"></span></h3>
+            <div id="order-details-content" class="order-details-grid">
+                <!-- Details loaded via JS -->
+            </div>
+            <div style="margin-top: 20px; display: flex; justify-content: flex-end; gap: 10px;">
+                <button class="btn-sm btn-edit" id="btn-complete-order">Mark Completed</button>
+                <button class="btn-sm btn-delete" id="btn-delete-order">Delete Order</button>
+            </div>
+        </div>
+    </div>
+
+    <script src="/script.js"></script>
+    <script>
+        // Initialize Lucide icons
+        lucide.createIcons();
+        
+        // Initial data load
+        document.addEventListener('DOMContentLoaded', () => {
+            loadDashboardStats();
+            loadAdminProducts();
+            loadOrders();
+            initCharts();
+        });
+    </script>
+</body>
+</html>
