@@ -4,6 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Dashboard | Sai Traders</title>
+    <script>
+        (function () {
+            var savedTheme = localStorage.getItem('sai_traders_theme') || 'green';
+            if (savedTheme !== 'green') {
+                document.documentElement.setAttribute('data-theme', savedTheme);
+            }
+        }());
+    </script>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>

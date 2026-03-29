@@ -465,11 +465,11 @@ h3,
 .btn-primary {
     background: linear-gradient(135deg, var(--primary), var(--primary-dark));
     color: var(--white);
-    box-shadow: 0 12px 24px rgba(47, 133, 90, 0.22);
+    box-shadow: 0 12px 24px color-mix(in srgb, var(--primary) 24%, transparent);
 }
 
 .btn-primary:hover {
-    box-shadow: 0 18px 30px rgba(47, 133, 90, 0.28);
+    box-shadow: 0 18px 30px color-mix(in srgb, var(--primary) 30%, transparent);
 }
 
 .btn-secondary {
@@ -763,10 +763,15 @@ h3,
     position: relative;
     overflow: hidden;
     background:
-        radial-gradient(circle at 18% 18%, rgba(106, 211, 165, 0.24), transparent 24%),
+        radial-gradient(circle at 18% 18%, color-mix(in srgb, var(--primary) 26%, transparent), transparent 24%),
         radial-gradient(circle at 82% 22%, rgba(255, 255, 255, 0.12), transparent 18%),
-        radial-gradient(circle at 50% 100%, rgba(120, 224, 171, 0.12), transparent 32%),
-        linear-gradient(140deg, #112132 0%, #1a3047 52%, #213a55 100%);
+        radial-gradient(circle at 50% 100%, color-mix(in srgb, var(--primary-soft) 24%, transparent), transparent 32%),
+        linear-gradient(
+            140deg,
+            color-mix(in srgb, var(--secondary) 88%, #0b1420 12%) 0%,
+            color-mix(in srgb, var(--secondary) 60%, var(--primary-dark) 40%) 52%,
+            color-mix(in srgb, var(--secondary) 34%, var(--primary) 66%) 100%
+        );
 }
 
 .hero::after {
@@ -792,7 +797,7 @@ h3,
 
 .hero h1 span {
     display: block;
-    color: #8fdbab;
+    color: color-mix(in srgb, var(--primary-soft) 34%, #ffffff 66%);
 }
 
 .hero p {
@@ -806,14 +811,14 @@ h3,
     min-height: 56px;
     padding: 0 28px;
     border-radius: 999px;
-    background: linear-gradient(135deg, #49a078, var(--primary-dark));
+    background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 78%, #ffffff 22%), var(--primary-dark));
     color: var(--white);
     text-decoration: none;
     display: inline-flex;
     align-items: center;
     justify-content: center;
     font-weight: 700;
-    box-shadow: 0 20px 40px rgba(47, 133, 90, 0.28);
+    box-shadow: 0 20px 40px color-mix(in srgb, var(--primary) 28%, transparent);
 }
 
 .hero-btns .btn-buy:hover {
@@ -1057,15 +1062,54 @@ h3,
     gap: 8px;
 }
 
+.product-weight-control {
+    gap: 10px;
+}
+
 .product-pack-label {
     font-size: 0.84rem;
     font-weight: 600;
     color: var(--text-light);
 }
 
-.weight-select {
-    min-height: 46px;
-    border-radius: 14px;
+.weight-chip-group {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.weight-chip {
+    min-height: 38px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid color-mix(in srgb, var(--border) 78%, #ffffff 22%);
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.96), rgba(246, 249, 252, 0.96));
+    color: var(--text-light);
+    font-size: 0.84rem;
+    font-weight: 700;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.weight-chip:hover {
+    border-color: color-mix(in srgb, var(--primary) 42%, #ffffff 58%);
+    color: var(--primary-dark);
+    transform: translateY(-1px);
+}
+
+.weight-chip.is-active {
+    border-color: transparent;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 82%, #ffffff 18%), var(--primary-dark));
+    color: var(--white);
+    box-shadow: 0 14px 28px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.weight-chip.is-active:hover {
+    color: var(--white);
+}
+
+.product-weight-control input[type="hidden"] {
+    display: none;
 }
 
 .card-actions {
@@ -1534,7 +1578,12 @@ h3,
     display: flex;
     flex-direction: column;
     gap: 24px;
-    background: linear-gradient(180deg, #132c22 0%, #1f4738 100%);
+    background:
+        linear-gradient(
+            180deg,
+            color-mix(in srgb, var(--secondary) 88%, #08111d 12%) 0%,
+            color-mix(in srgb, var(--secondary) 62%, var(--primary-dark) 38%) 100%
+        );
     color: var(--white);
     box-shadow: 18px 0 40px rgba(15, 23, 42, 0.14);
     z-index: 1100;
@@ -2314,8 +2363,13 @@ h3,
     place-items: center;
     padding: 24px;
     background:
-        radial-gradient(circle at top left, rgba(47, 133, 90, 0.22), transparent 22%),
-        linear-gradient(135deg, #11281f 0%, #1b3a2e 45%, #1d4737 100%);
+        radial-gradient(circle at top left, color-mix(in srgb, var(--primary) 22%, transparent), transparent 22%),
+        linear-gradient(
+            135deg,
+            color-mix(in srgb, var(--secondary) 86%, #08111d 14%) 0%,
+            color-mix(in srgb, var(--secondary) 68%, var(--primary-dark) 32%) 45%,
+            color-mix(in srgb, var(--secondary) 54%, var(--primary) 46%) 100%
+        );
 }
 
 .auth-shell {
@@ -2334,7 +2388,11 @@ h3,
 .auth-panel-brand {
     background:
         linear-gradient(160deg, rgba(255, 255, 255, 0.08), rgba(255, 255, 255, 0.02)),
-        linear-gradient(180deg, rgba(21, 33, 49, 0.88), rgba(21, 33, 49, 0.96));
+        linear-gradient(
+            180deg,
+            color-mix(in srgb, var(--secondary) 90%, #ffffff 10%),
+            color-mix(in srgb, var(--secondary) 96%, #08111d 4%)
+        );
     color: var(--white);
     display: grid;
     align-content: center;
@@ -2378,7 +2436,7 @@ h3,
 }
 
 .auth-feature i {
-    color: #8fdbab;
+    color: color-mix(in srgb, var(--primary) 62%, #ffffff 38%);
     width: 18px;
     height: 18px;
     flex-shrink: 0;

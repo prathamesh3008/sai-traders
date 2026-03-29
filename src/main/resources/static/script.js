@@ -37,7 +37,8 @@ const appState = {
         allProducts: [],
         filteredProducts: [],
         cart: normalizeCartItems(JSON.parse(localStorage.getItem('sai_traders_cart') || '[]')),
-        currentCategory: 'all'
+        currentCategory: 'all',
+        checkoutItems: null
     },
     admin: {
         products: [],
@@ -73,6 +74,11 @@ const FALLBACK_IMAGE = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
 
 function formatCurrency(value) {
     return currencyFormatter.format(Number(value) || 0);
+}
+
+function getThemeColor(variableName, fallback) {
+    const value = getComputedStyle(document.documentElement).getPropertyValue(variableName).trim();
+    return value || fallback;
 }
 
 function applyTheme(themeId = 'green') {
@@ -494,11 +500,22 @@ function renderProducts(products) {
                         <span style="margin-left:6px;color:var(--text-light);font-size:0.82rem;">(4.9)</span>
                     </div>
                     <p class="product-price" id="product-price-${Number(product.id)}">${formatCurrency(getPackPrice(product.price, defaultWeight.id))} <span>${defaultWeight.label}</span></p>
-                    <div class="product-pack-controls">
-                        <label for="weight-option-${Number(product.id)}" class="product-pack-label">Select quantity</label>
-                        <select id="weight-option-${Number(product.id)}" class="field-input weight-select" onchange="updateProductWeight(${Number(product.id)})">
-                            ${WEIGHT_OPTIONS.map(option => `<option value="${option.id}" ${option.id === defaultWeight.id ? 'selected' : ''}>${option.label}</option>`).join('')}
-                        </select>
+                    <div class="product-pack-controls product-weight-control">
+                        <span class="product-pack-label">Select pack size</span>
+                        <div class="weight-chip-group" role="list" aria-label="Select pack size for ${escapeHtml(product.name)}">
+                            ${WEIGHT_OPTIONS.map(option => `
+                                <button
+                                    type="button"
+                                    class="weight-chip ${option.id === defaultWeight.id ? 'is-active' : ''}"
+                                    data-product-id="${Number(product.id)}"
+                                    data-weight-id="${option.id}"
+                                    onclick="setProductWeight(${Number(product.id)}, '${option.id}')"
+                                >
+                                    ${option.label}
+                                </button>
+                            `).join('')}
+                        </div>
+                        <input type="hidden" id="weight-option-${Number(product.id)}" value="${defaultWeight.id}">
                     </div>
                 </div>
                 <div class="card-actions">
@@ -573,8 +590,22 @@ function getSelectedWeightSelection(productId) {
     return {
         product,
         option,
+        quantity: 1,
         unitPrice: getPackPrice(product.price, option.id)
     };
+}
+
+function setProductWeight(productId, weightId) {
+    const input = document.getElementById(`weight-option-${Number(productId)}`);
+    if (input) {
+        input.value = weightId;
+    }
+
+    document.querySelectorAll(`.weight-chip[data-product-id="${Number(productId)}"]`).forEach(button => {
+        button.classList.toggle('is-active', button.dataset.weightId === weightId);
+    });
+
+    updateProductWeight(productId);
 }
 
 function updateProductWeight(productId) {
@@ -710,12 +741,19 @@ function toggleMenu() {
     document.querySelector('.nav-links')?.classList.toggle('active');
 }
 
+function getCheckoutItems() {
+    return Array.isArray(appState.store.checkoutItems) && appState.store.checkoutItems.length
+        ? appState.store.checkoutItems
+        : appState.store.cart;
+}
+
 async function checkoutWhatsApp() {
     if (!appState.store.cart.length) {
         showToast('Add at least one item before checkout.', 'error');
         return;
     }
 
+    appState.store.checkoutItems = null;
     populateCheckoutSummary();
     openModal('checkout-modal');
 }
@@ -735,13 +773,14 @@ function setCheckoutError(id, message) {
 }
 
 function populateCheckoutSummary() {
-    const totalPacks = appState.store.cart.reduce((sum, item) => sum + Number(item.quantity), 0);
-    const totalWeightKg = appState.store.cart.reduce((sum, item) => sum + (Number(item.weightKg) * Number(item.quantity)), 0);
-    const totalPrice = appState.store.cart.reduce((sum, item) => sum + Number(item.unitPrice) * Number(item.quantity), 0);
+    const checkoutItems = getCheckoutItems();
+    const totalPacks = checkoutItems.reduce((sum, item) => sum + Number(item.quantity), 0);
+    const totalWeightKg = checkoutItems.reduce((sum, item) => sum + (Number(item.weightKg || 0) * Number(item.quantity)), 0);
+    const totalPrice = checkoutItems.reduce((sum, item) => sum + Number(item.unitPrice) * Number(item.quantity), 0);
     document.getElementById('checkout-total-items').textContent = `${totalPacks} packs`;
     document.getElementById('checkout-total-weight').textContent = formatWeight(totalWeightKg);
     document.getElementById('checkout-total-price').textContent = formatCurrency(totalPrice);
-    document.getElementById('checkout-summary-list').innerHTML = appState.store.cart.map(item => `
+    document.getElementById('checkout-summary-list').innerHTML = checkoutItems.map(item => `
         <div class="checkout-summary-item">
             <span>${escapeHtml(item.name)} x ${Number(item.quantity)} (${escapeHtml(item.weightLabel)})</span>
             <strong>${formatCurrency(Number(item.unitPrice) * Number(item.quantity))}</strong>
@@ -786,10 +825,11 @@ async function submitCheckoutOrder(event) {
     const customerName = document.getElementById('checkout-name').value.trim();
     const phone = document.getElementById('checkout-phone').value.trim();
     const address = document.getElementById('checkout-address').value.trim();
-    const productDetails = appState.store.cart.map(item => `${item.name} (${item.quantity} x ${item.weightLabel})`).join(', ');
-    const totalPacks = appState.store.cart.reduce((sum, item) => sum + Number(item.quantity), 0);
-    const totalWeightKg = appState.store.cart.reduce((sum, item) => sum + (Number(item.weightKg) * Number(item.quantity)), 0);
-    const totalPrice = appState.store.cart.reduce((sum, item) => sum + Number(item.unitPrice) * Number(item.quantity), 0);
+    const checkoutItems = getCheckoutItems();
+    const productDetails = checkoutItems.map(item => `${item.name} (${item.quantity} x ${item.weightLabel})`).join(', ');
+    const totalPacks = checkoutItems.reduce((sum, item) => sum + Number(item.quantity), 0);
+    const totalWeightKg = checkoutItems.reduce((sum, item) => sum + (Number(item.weightKg || 0) * Number(item.quantity)), 0);
+    const totalPrice = checkoutItems.reduce((sum, item) => sum + Number(item.unitPrice) * Number(item.quantity), 0);
 
     const payload = {
         customerName,
@@ -819,7 +859,7 @@ async function submitCheckoutOrder(event) {
         message += `*Address:* ${address}\n`;
         message += `*Payment:* Cash on Delivery\n\n`;
         message += `*Order Items*\n`;
-        appState.store.cart.forEach(item => {
+        checkoutItems.forEach(item => {
             message += `- *${item.name}*\n  Pack: ${item.weightLabel}\n  Packs: ${item.quantity}\n  Total Weight: ${formatWeight(Number(item.weightKg) * Number(item.quantity))}\n  Price: ${formatCurrency(Number(item.unitPrice) * Number(item.quantity))}\n`;
         });
         message += `\n*Total Packs:* ${totalPacks}`;
@@ -827,9 +867,13 @@ async function submitCheckoutOrder(event) {
         message += `\n*Grand Total:* ${formatCurrency(totalPrice)}`;
         message += `\n\nPlease confirm this order.`;
 
-        appState.store.cart = [];
-        saveCart();
-        updateCartUI();
+        if (appState.store.checkoutItems) {
+            appState.store.checkoutItems = null;
+        } else {
+            appState.store.cart = [];
+            saveCart();
+            updateCartUI();
+        }
         hideCart();
         document.getElementById('checkout-form').reset();
         closeModal('checkout-modal');
@@ -847,10 +891,18 @@ function buyNow(productId) {
     const selection = getSelectedWeightSelection(productId);
     if (!selection) return;
 
-    const message = selection.option.isBulk
-        ? `*Bulk Order Request - Sai Traders*\n\nI want a bulk order for:\n- *${selection.product.name}*\nRequested quantity: *More than 2 kg*\n\nPlease share wholesale pricing, availability, and dispatch timeline.`
-        : `*Quick Order: Sai Traders*\n\nI want to buy:\n- *${selection.product.name}*\nPack Size: ${selection.option.label}\nPrice: ${formatCurrency(selection.unitPrice)}\n\nPlease confirm availability.`;
-    window.open(`https://wa.me/919637324010?text=${encodeURIComponent(message)}`, '_blank');
+    appState.store.checkoutItems = [{
+        ...selection.product,
+        cartKey: `buy-now-${Number(selection.product.id)}-${selection.option.id}-${Date.now()}`,
+        quantity: 1,
+        weightId: selection.option.id,
+        weightLabel: selection.option.label,
+        weightKg: selection.option.multiplier || 0,
+        unitPrice: selection.unitPrice
+    }];
+
+    populateCheckoutSummary();
+    openModal('checkout-modal');
 }
 
 function initAdminDashboard() {
@@ -1373,6 +1425,14 @@ function renderCharts() {
     const productsCanvas = document.getElementById('productsChart');
     if (!salesCanvas || !productsCanvas || typeof Chart === 'undefined') return;
 
+    const primary = getThemeColor('--primary', '#2f855a');
+    const primaryDark = getThemeColor('--primary-dark', '#1f6b47');
+    const secondarySoft = getThemeColor('--secondary-soft', '#2b5a49');
+    const success = getThemeColor('--success', '#237a52');
+    const info = getThemeColor('--info', '#2f7d6b');
+    const textLight = getThemeColor('--text-light', '#5b7267');
+    const border = getThemeColor('--border', '#d0ddd4');
+
     const orderMonths = new Map();
     appState.admin.orders.forEach(order => {
         const date = new Date(order.orderDate);
@@ -1401,8 +1461,8 @@ function renderCharts() {
             datasets: [{
                 label: 'Revenue',
                 data: monthValues.length ? monthValues : [0],
-                borderColor: '#2f855a',
-                backgroundColor: 'rgba(47, 133, 90, 0.14)',
+                borderColor: primary,
+                backgroundColor: `${primary}24`,
                 fill: true,
                 tension: 0.35,
                 borderWidth: 3,
@@ -1420,13 +1480,17 @@ function renderCharts() {
             scales: {
                 y: {
                     ticks: {
+                        color: textLight,
                         callback: value => formatCurrency(value)
                     },
                     grid: {
-                        color: 'rgba(195, 207, 219, 0.4)'
+                        color: `${border}88`
                     }
                 },
                 x: {
+                    ticks: {
+                        color: textLight
+                    },
                     grid: { display: false }
                 }
             }
@@ -1439,7 +1503,7 @@ function renderCharts() {
             labels: categoryEntries.length ? categoryEntries.map(entry => entry[0]) : ['No Data'],
             datasets: [{
                 data: categoryEntries.length ? categoryEntries.map(entry => entry[1]) : [1],
-                backgroundColor: ['#2f855a', '#49a078', '#2f7d6b', '#7aa95c', '#99c97c'],
+                backgroundColor: [primary, primaryDark, secondarySoft, success, info],
                 borderWidth: 0
             }]
         },
@@ -1448,7 +1512,10 @@ function renderCharts() {
             maintainAspectRatio: false,
             plugins: {
                 legend: {
-                    position: 'bottom'
+                    position: 'bottom',
+                    labels: {
+                        color: textLight
+                    }
                 }
             }
         }
@@ -1581,6 +1648,7 @@ function exportOrders() {
 window.filterCategory = filterCategory;
 window.handleSort = handleSort;
 window.updateProductWeight = updateProductWeight;
+window.setProductWeight = setProductWeight;
 window.addToCart = addToCart;
 window.updateQuantity = updateQuantity;
 window.removeFromCart = removeFromCart;
