@@ -753,8 +753,8 @@ h3,
 }
 
 .hero {
-    min-height: 86vh;
-    padding-bottom: 104px;
+    min-height: 74vh;
+    padding: 112px 0 120px;
     margin-top: 72px;
     display: grid;
     place-items: center;
@@ -763,13 +763,25 @@ h3,
     position: relative;
     overflow: hidden;
     background:
-        linear-gradient(135deg, rgba(18, 32, 51, 0.82), rgba(18, 32, 51, 0.35)),
-        url('https://images.unsplash.com/photo-1596591606975-97ee5cef3a1e?auto=format&fit=crop&w=1920&q=80') center/cover no-repeat;
+        radial-gradient(circle at 18% 18%, rgba(106, 211, 165, 0.24), transparent 24%),
+        radial-gradient(circle at 82% 22%, rgba(255, 255, 255, 0.12), transparent 18%),
+        radial-gradient(circle at 50% 100%, rgba(120, 224, 171, 0.12), transparent 32%),
+        linear-gradient(140deg, #112132 0%, #1a3047 52%, #213a55 100%);
+}
+
+.hero::after {
+    content: "";
+    position: absolute;
+    inset: auto 0 0;
+    height: 180px;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0), rgba(11, 22, 34, 0.34));
 }
 
 .hero-content {
-    width: min(920px, calc(100% - 48px));
+    width: min(820px, calc(100% - 48px));
     animation: fadeInUp 0.8s ease;
+    position: relative;
+    z-index: 2;
 }
 
 .hero h1 {
@@ -784,9 +796,10 @@ h3,
 }
 
 .hero p {
-    max-width: 700px;
+    max-width: 760px;
     margin: 0 auto 32px;
     font-size: clamp(1rem, 2vw, 1.35rem);
+    color: rgba(255, 255, 255, 0.88);
 }
 
 .hero-btns .btn-buy {
@@ -1266,9 +1279,10 @@ h3,
     background: #25d366;
     color: var(--white);
     text-decoration: none;
+    border: 4px solid rgba(255, 255, 255, 0.88);
     box-shadow: 0 18px 36px rgba(37, 211, 102, 0.25);
     animation: pulse 2s infinite;
-    z-index: 1100;
+    z-index: 1400;
 }
 
 .site-footer {
@@ -2820,6 +2834,10 @@ h3,
         min-height: 72vh;
     }
 
+    .hero-content {
+        width: min(100%, calc(100% - 32px));
+    }
+
     .stats-grid,
     .form-grid,
     .order-details-grid {
@@ -2922,8 +2940,8 @@ h3,
     .whatsapp-float {
         width: 54px;
         height: 54px;
-        right: 16px;
-        bottom: 16px;
+        right: 24px;
+        bottom: 24px;
     }
 
     .toast-stack {
