@@ -1,169 +1,105 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Admin Login | Sai Traders</title>
-    <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Playfair+Display:wght@700&display=swap" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
     <link rel="stylesheet" href="/style.css">
-    <style>
-        body {
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            min-height: 100vh;
-            background: linear-gradient(135deg, var(--secondary), #2c2c2c);
-            margin: 0;
-            padding: 20px;
-        }
-        .login-card {
-            width: 100%;
-            max-width: 420px;
-            padding: 40px;
-            background: var(--white);
-            border-radius: var(--radius-lg);
-            box-shadow: 0 20px 60px rgba(0,0,0,0.4);
-            text-align: center;
-            animation: fadeIn 0.6s ease-out;
-        }
-        .logo { margin-bottom: 35px; display: block; }
-        .form-group {
-            margin-bottom: 25px;
-            text-align: left;
-            position: relative;
-        }
-        label {
-            display: block;
-            margin-bottom: 10px;
-            font-weight: 600;
-            color: var(--secondary);
-            font-size: 0.9rem;
-            letter-spacing: 0.5px;
-        }
-        .input-wrapper {
-            position: relative;
-            display: flex;
-            align-items: center;
-        }
-        input {
-            width: 100%;
-            padding: 14px 18px;
-            border: 1px solid #e0e0e0;
-            border-radius: var(--radius-sm);
-            outline: none;
-            font-size: 1rem;
-            transition: var(--transition);
-            background: #f8f9fa;
-        }
-        input:focus {
-            border-color: var(--primary);
-            background: var(--white);
-            box-shadow: 0 0 0 4px rgba(212, 175, 55, 0.1);
-        }
-        .toggle-password {
-            position: absolute;
-            right: 15px;
-            cursor: pointer;
-            color: var(--text-light);
-            transition: var(--transition);
-        }
-        .toggle-password:hover { color: var(--primary); }
-        .error-msg {
-            background: #fff5f5;
-            color: var(--danger);
-            padding: 12px;
-            border-radius: var(--radius-sm);
-            margin-bottom: 25px;
-            font-size: 0.85rem;
-            border: 1px solid #fed7d7;
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-        .btn-login {
-            width: 100%;
-            padding: 16px;
-            background: var(--secondary);
-            color: var(--white);
-            border: none;
-            border-radius: var(--radius-sm);
-            font-weight: 700;
-            font-size: 1rem;
-            cursor: pointer;
-            transition: var(--transition);
-            margin-top: 10px;
-            letter-spacing: 1px;
-        }
-        .btn-login:hover {
-            background: var(--primary);
-            transform: translateY(-2px);
-            box-shadow: 0 10px 20px rgba(212, 175, 55, 0.2);
-        }
-        .back-link {
-            margin-top: 30px;
-            display: inline-block;
-            color: var(--text-light);
-            text-decoration: none;
-            font-size: 0.9rem;
-            transition: var(--transition);
-        }
-        .back-link:hover { color: var(--primary); }
-    </style>
 </head>
-<body>
-    <div class="login-card">
-        <a href="/" class="logo" style="text-decoration: none; font-size: 2.2rem; font-weight: 700; color: var(--secondary); font-family: 'Playfair Display', serif;">
-            SAI <span style="color: var(--primary);">TRADERS</span>
-        </a>
-        <h2 style="margin-bottom: 30px; font-size: 1.4rem; color: #333; font-family: 'Inter', sans-serif;">Authorized Access Only</h2>
-        
-        <div th:if="${error}" class="error-msg">
-            <i data-lucide="alert-circle" style="width: 18px;"></i>
-            <span th:text="${error}">Invalid credentials. Please try again.</span>
-        </div>
-        
-        <form th:action="@{/admin/login}" method="post">
-            <div class="form-group">
-                <label>Username / Email</label>
-                <div class="input-wrapper">
-                    <input type="text" name="username" placeholder="admin_user" required autofocus>
+<body class="admin-auth-page">
+    <main class="auth-shell">
+        <section class="auth-panel auth-panel-brand">
+            <a href="/" class="logo">SAI <span>TRADERS</span></a>
+            <p class="eyebrow">Admin Access</p>
+            <h1>Manage inventory, orders, and storefront operations from one clean workspace.</h1>
+            <p class="auth-copy">This secure area is for authorized staff. Use your admin credentials to access the dashboard and update the catalog.</p>
+
+            <div class="auth-feature-list">
+                <div class="auth-feature">
+                    <i data-lucide="shield-check"></i>
+                    <div>
+                        <strong>Secure sign-in</strong>
+                        <span>Protected access for staff-only actions.</span>
+                    </div>
+                </div>
+                <div class="auth-feature">
+                    <i data-lucide="package-search"></i>
+                    <div>
+                        <strong>Inventory control</strong>
+                        <span>Update stock, pricing, and product details quickly.</span>
+                    </div>
+                </div>
+                <div class="auth-feature">
+                    <i data-lucide="shopping-bag"></i>
+                    <div>
+                        <strong>Order visibility</strong>
+                        <span>Review incoming orders and move them to completion.</span>
+                    </div>
                 </div>
             </div>
-            <div class="form-group">
-                <label>Secure Password</label>
-                <div class="input-wrapper">
-                    <input type="password" name="password" id="password" placeholder="••••••••" required>
-                    <i data-lucide="eye" class="toggle-password" id="toggle-password"></i>
+        </section>
+
+        <section class="auth-panel auth-panel-form">
+            <div class="login-card">
+                <div class="login-card-header">
+                    <p class="eyebrow">Welcome back</p>
+                    <h2>Sign in to continue</h2>
+                    <p>Use your admin username and password to access the dashboard.</p>
                 </div>
+
+                <div th:if="${error}" class="form-alert form-alert-error">
+                    <i data-lucide="alert-circle"></i>
+                    <span th:text="${error}">Invalid credentials. Please try again.</span>
+                </div>
+
+                <form th:action="@{/admin/login}" method="post" class="form-layout auth-form" novalidate>
+                    <div class="form-group">
+                        <label for="username">Username / Email</label>
+                        <input type="text" id="username" name="username" class="field-input" placeholder="admin_user" required autofocus>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="password">Secure Password</label>
+                        <div class="password-field">
+                            <input type="password" id="password" name="password" class="field-input" placeholder="Enter your password" required>
+                            <button type="button" class="icon-btn password-toggle" id="toggle-password" aria-label="Show password">
+                                <i data-lucide="eye"></i>
+                            </button>
+                        </div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary btn-block">
+                        <i data-lucide="log-in"></i>
+                        <span>Sign In</span>
+                    </button>
+                </form>
+
+                <a href="/" class="back-link">
+                    <i data-lucide="arrow-left"></i>
+                    <span>Return to storefront</span>
+                </a>
             </div>
-            <button type="submit" class="btn-login">SIGN IN</button>
-        </form>
-        
-        <a href="/" class="back-link">
-            <i data-lucide="arrow-left" style="width: 16px; vertical-align: middle; margin-right: 5px;"></i>
-            Return to Storefront
-        </a>
-    </div>
+        </section>
+    </main>
 
     <script>
         lucide.createIcons();
-        
+
         const passwordInput = document.getElementById('password');
         const toggleBtn = document.getElementById('toggle-password');
-        
-        toggleBtn.addEventListener('click', () => {
-            const type = passwordInput.getAttribute('type') === 'password' ? 'text' : 'password';
-            passwordInput.setAttribute('type', type);
-            
-            // Toggle icon
-            if (type === 'text') {
-                toggleBtn.innerHTML = '<i data-lucide="eye-off"></i>';
-            } else {
-                toggleBtn.innerHTML = '<i data-lucide="eye"></i>';
-            }
-            lucide.createIcons();
-        });
+
+        if (passwordInput && toggleBtn) {
+            toggleBtn.addEventListener('click', () => {
+                const isPassword = passwordInput.getAttribute('type') === 'password';
+                passwordInput.setAttribute('type', isPassword ? 'text' : 'password');
+                toggleBtn.setAttribute('aria-label', isPassword ? 'Hide password' : 'Show password');
+                toggleBtn.innerHTML = isPassword ? '<i data-lucide="eye-off"></i>' : '<i data-lucide="eye"></i>';
+                lucide.createIcons();
+            });
+        }
     </script>
 </body>
 </html>
+

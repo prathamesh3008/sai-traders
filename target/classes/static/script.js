@@ -1,111 +1,408 @@
-let allProducts = [];
-let filteredProducts = [];
-let cart = JSON.parse(localStorage.getItem('sai_traders_cart')) || [];
-let currentCategory = 'all';
+﻿
+const currencyFormatter = new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0
+});
 
-// Skeleton Loader
+const appState = {
+    store: {
+        allProducts: [],
+        filteredProducts: [],
+        cart: JSON.parse(localStorage.getItem('sai_traders_cart') || '[]'),
+        currentCategory: 'all'
+    },
+    admin: {
+        products: [],
+        orders: [],
+        productPage: 1,
+        orderPage: 1,
+        productPageSize: 6,
+        orderPageSize: 6,
+        productQuery: '',
+        orderQuery: '',
+        orderStatus: 'all',
+        currentSection: 'overview',
+        confirmResolver: null,
+        salesChart: null,
+        productsChart: null
+    }
+};
+
+function formatCurrency(value) {
+    return currencyFormatter.format(Number(value) || 0);
+}
+
+function escapeHtml(value) {
+    return String(value ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+}
+
+function iconRefresh() {
+    if (window.lucide) {
+        window.lucide.createIcons();
+    }
+}
+
+function debounce(fn, delay = 250) {
+    let timer;
+    return (...args) => {
+        window.clearTimeout(timer);
+        timer = window.setTimeout(() => fn(...args), delay);
+    };
+}
+
+function setLoadingButton(button, loading, loadingLabel = 'Working...') {
+    if (!button) return;
+
+    if (loading) {
+        button.dataset.originalHtml = button.innerHTML;
+        button.disabled = true;
+        button.innerHTML = `<span class="loading-inline" style="width:18px;height:18px;border-radius:999px;"></span><span>${loadingLabel}</span>`;
+        return;
+    }
+
+    if (button.dataset.originalHtml) {
+        button.innerHTML = button.dataset.originalHtml;
+        delete button.dataset.originalHtml;
+    }
+    button.disabled = false;
+    iconRefresh();
+}
+
+function showToast(message, type = 'info') {
+    const stack = document.getElementById('toast-stack');
+    if (!stack) return;
+
+    const iconName = type === 'success' ? 'badge-check' : type === 'error' ? 'circle-alert' : 'info';
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.innerHTML = `
+        <i data-lucide="${iconName}"></i>
+        <div>
+            <strong>${type === 'success' ? 'Success' : type === 'error' ? 'Something went wrong' : 'Heads up'}</strong>
+            <div>${escapeHtml(message)}</div>
+        </div>
+    `;
+
+    stack.appendChild(toast);
+    iconRefresh();
+
+    window.setTimeout(() => {
+        toast.remove();
+    }, 3200);
+}
+
+function openModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (!modal) return;
+    modal.classList.add('is-open');
+    modal.setAttribute('aria-hidden', 'false');
+    document.body.classList.add('modal-open');
+}
+
+function closeModal(modalId) {
+    const modal = document.getElementById(modalId);
+    if (!modal) return;
+    modal.classList.remove('is-open');
+    modal.setAttribute('aria-hidden', 'true');
+
+    if (!document.querySelector('.modal.is-open')) {
+        document.body.classList.remove('modal-open');
+    }
+}
+
+function bindModalControls() {
+    document.querySelectorAll('[data-close-modal]').forEach(button => {
+        button.addEventListener('click', () => closeModal(button.dataset.closeModal));
+    });
+
+    document.querySelectorAll('.modal').forEach(modal => {
+        modal.addEventListener('click', event => {
+            if (event.target === modal) {
+                closeModal(modal.id);
+            }
+        });
+    });
+
+    document.addEventListener('keydown', event => {
+        if (event.key === 'Escape') {
+            document.querySelectorAll('.modal.is-open').forEach(modal => closeModal(modal.id));
+        }
+    });
+}
+
+function confirmAction({ title, description, confirmLabel = 'Confirm', tone = 'danger' }) {
+    const modal = document.getElementById('confirm-modal');
+    if (!modal) return Promise.resolve(window.confirm(description || title));
+
+    document.getElementById('confirm-title').textContent = title;
+    document.getElementById('confirm-description').textContent = description;
+
+    const confirmBtn = document.getElementById('confirm-accept-btn');
+    confirmBtn.textContent = confirmLabel;
+    confirmBtn.className = tone === 'primary' ? 'btn btn-primary' : 'btn btn-danger';
+
+    openModal('confirm-modal');
+
+    return new Promise(resolve => {
+        appState.admin.confirmResolver = resolve;
+    });
+}
+
+function resolveConfirm(result) {
+    if (typeof appState.admin.confirmResolver === 'function') {
+        appState.admin.confirmResolver(result);
+        appState.admin.confirmResolver = null;
+    }
+    closeModal('confirm-modal');
+}
+
+function renderPagination(containerId, currentPage, totalPages, onPageChange) {
+    const container = document.getElementById(containerId);
+    if (!container) return;
+
+    if (totalPages <= 1) {
+        container.innerHTML = '';
+        return;
+    }
+
+    const pages = [];
+    for (let page = 1; page <= totalPages; page += 1) {
+        pages.push(`<button type="button" class="${page === currentPage ? 'is-active' : ''}" data-page="${page}">${page}</button>`);
+    }
+
+    container.innerHTML = pages.join('');
+    container.querySelectorAll('button').forEach(button => {
+        button.addEventListener('click', () => onPageChange(Number(button.dataset.page)));
+    });
+}
+
+function renderTableLoading(tbodyId, columns) {
+    const tbody = document.getElementById(tbodyId);
+    if (!tbody) return;
+    tbody.innerHTML = `
+        <tr>
+            <td colspan="${columns}" class="loading-row">
+                <div class="loading-inline"></div>
+            </td>
+        </tr>
+    `;
+}
+
+function createEmptyState(icon, title, description, colspan = 1) {
+    return `
+        <tr>
+            <td colspan="${colspan}" class="table-empty">
+                <i data-lucide="${icon}"></i>
+                <h3>${escapeHtml(title)}</h3>
+                <p>${escapeHtml(description)}</p>
+            </td>
+        </tr>
+    `;
+}
+
+function createErrorState(message, colspan = 1) {
+    return `
+        <tr>
+            <td colspan="${colspan}" class="table-error">
+                <i data-lucide="octagon-alert"></i>
+                <p>${escapeHtml(message)}</p>
+            </td>
+        </tr>
+    `;
+}
+
+function paginate(items, page, pageSize) {
+    const totalPages = Math.max(1, Math.ceil(items.length / pageSize));
+    const safePage = Math.min(Math.max(page, 1), totalPages);
+    const start = (safePage - 1) * pageSize;
+    return {
+        page: safePage,
+        totalPages,
+        items: items.slice(start, start + pageSize)
+    };
+}
+
+function getCategoryFromName(name) {
+    const productName = String(name || '').toLowerCase();
+    if (productName.includes('cashew')) return 'Cashew';
+    if (productName.includes('almond')) return 'Almond';
+    if (productName.includes('pistachio')) return 'Pistachio';
+    if (productName.includes('raisin') || productName.includes('kishmish')) return 'Raisin';
+    if (productName.includes('date') || productName.includes('anjeer')) return 'Date';
+    if (productName.includes('walnut')) return 'Walnut';
+    return 'Other';
+}
+
+function initStorefront() {
+    const grid = document.getElementById('product-grid');
+    if (!grid) return;
+
+    bindStorefrontEvents();
+    fetchProducts();
+    updateCartUI();
+}
+
+function bindStorefrontEvents() {
+    document.getElementById('search-bar')?.addEventListener('input', debounce(event => handleSearch(event.target.value), 220));
+    document.getElementById('cart-toggle')?.addEventListener('click', showCart);
+    document.getElementById('cart-close')?.addEventListener('click', hideCart);
+    document.getElementById('cart-overlay')?.addEventListener('click', hideCart);
+    document.querySelector('.menu-toggle')?.addEventListener('click', toggleMenu);
+
+    window.addEventListener('scroll', () => {
+        const nav = document.querySelector('.navbar');
+        if (!nav) return;
+        nav.classList.toggle('sticky', window.scrollY > 40);
+    });
+}
+
 function showSkeletons() {
     const grid = document.getElementById('product-grid');
-    grid.innerHTML = Array(8).fill(0).map(() => `
+    if (!grid) return;
+
+    grid.innerHTML = Array.from({ length: 8 }).map(() => `
         <div class="skeleton-card">
             <div class="skeleton-img"></div>
-            <div class="skeleton-text" style="width: 80%"></div>
+            <div class="skeleton-text" style="width: 70%"></div>
             <div class="skeleton-text" style="width: 40%"></div>
-            <div class="skeleton-text" style="width: 60%"></div>
+            <div class="skeleton-text" style="width: 55%"></div>
         </div>
     `).join('');
 }
 
-// Fetch products from API
 async function fetchProducts() {
     showSkeletons();
+
     try {
-        await new Promise(resolve => setTimeout(resolve, 600));
         const response = await fetch('/api/products');
-        if (!response.ok) throw new Error('Failed to fetch');
-        allProducts = await response.json();
-        filteredProducts = [...allProducts];
-        renderProducts(filteredProducts);
+        if (!response.ok) throw new Error('Unable to fetch products');
+        appState.store.allProducts = await response.json();
     } catch (error) {
-        console.error('Error fetching products:', error);
-        allProducts = [
-            { id: 1, name: 'Premium Jumbo Cashews', price: 840, stock: 100, imageUrl: 'https://images.unsplash.com/photo-1553181239-260389a05842?w=500&q=80', isBestSeller: true },
-            { id: 2, name: 'California Shelled Almonds', price: 880, stock: 150, imageUrl: 'https://images.unsplash.com/photo-1508061461508-cb18c242f556?w=500&q=80', isBestSeller: true },
-            { id: 3, name: 'Afghan Golden Kishmish', price: 480, stock: 200, imageUrl: 'https://images.unsplash.com/photo-1623428187969-5da2dcea5ebf?w=500&q=80' },
-            { id: 4, name: 'Premium Black Raisins', price: 500, stock: 20, imageUrl: 'https://images.unsplash.com/photo-1623428187969-5da2dcea5ebf?w=500&q=80' },
-            { id: 5, name: 'Turkish Dried Anjeer', price: 1120, stock: 0, imageUrl: 'https://images.unsplash.com/photo-1623428187969-5da2dcea5ebf?w=500&q=80' },
-            { id: 6, name: 'Chilean Walnut Kernels', price: 1280, stock: 80, imageUrl: 'https://images.unsplash.com/photo-1553181239-260389a05842?w=500&q=80' },
-            { id: 7, name: 'Roasted Salted Pistachios', price: 1200, stock: 100, imageUrl: 'https://images.unsplash.com/photo-1623428187969-5da2dcea5ebf?w=500&q=80' },
-            { id: 8, name: 'Iranian Green Pistachios', price: 2200, stock: 60, imageUrl: 'https://images.unsplash.com/photo-1623428187969-5da2dcea5ebf?w=500&q=80' }
+        console.error(error);
+        appState.store.allProducts = [
+            { id: 1, name: 'Premium Jumbo Cashews', price: 840, stock: 100, imageUrl: 'https://images.unsplash.com/photo-1553181239-260389a05842?w=800&q=80', isBestSeller: true },
+            { id: 2, name: 'California Shelled Almonds', price: 880, stock: 150, imageUrl: 'https://images.unsplash.com/photo-1508061461508-cb18c242f556?w=800&q=80', isBestSeller: true },
+            { id: 3, name: 'Afghan Golden Kishmish', price: 480, stock: 200, imageUrl: 'https://images.unsplash.com/photo-1623428187969-5da2dcea5ebf?w=800&q=80' },
+            { id: 4, name: 'Premium Black Raisins', price: 500, stock: 20, imageUrl: 'https://images.unsplash.com/photo-1623428187969-5da2dcea5ebf?w=800&q=80' },
+            { id: 5, name: 'Turkish Dried Anjeer', price: 1120, stock: 0, imageUrl: 'https://images.unsplash.com/photo-1623428187969-5da2dcea5ebf?w=800&q=80' },
+            { id: 6, name: 'Chilean Walnut Kernels', price: 1280, stock: 80, imageUrl: 'https://images.unsplash.com/photo-1553181239-260389a05842?w=800&q=80' }
         ];
-        filteredProducts = [...allProducts];
-        renderProducts(filteredProducts);
     }
+
+    appState.store.filteredProducts = [...appState.store.allProducts];
+    renderProducts(appState.store.filteredProducts);
     updateCartUI();
 }
 
-// Render product cards
 function renderProducts(products) {
     const productGrid = document.getElementById('product-grid');
-    
-    if (products.length === 0) {
+    if (!productGrid) return;
+
+    if (!products.length) {
         productGrid.innerHTML = `
-            <div style="grid-column: 1/-1; text-align: center; padding: 50px; color: var(--text-light);">
-                <i data-lucide="search-x" style="width: 50px; height: 50px; margin-bottom: 15px;"></i>
-                <h3>No products found matching your search.</h3>
-                <p>Try different keywords or filters.</p>
+            <div class="empty-state" style="grid-column: 1 / -1;">
+                <i data-lucide="search-x"></i>
+                <h3>No products found</h3>
+                <p>Try a different keyword or category.</p>
             </div>
         `;
-        lucide.createIcons();
+        iconRefresh();
         return;
     }
 
-    productGrid.innerHTML = products.map((product, index) => {
-        // Stock Badges
+    productGrid.innerHTML = products.map(product => {
         let badge = '';
         if (product.isBestSeller) badge = '<span class="badge-label badge-best">Best Seller</span>';
-        else if (product.stock === 0) badge = '<span class="badge-label badge-stock">Out of Stock</span>';
-        else if (product.stock < 30) badge = '<span class="badge-label badge-limited">Limited Stock</span>';
+        else if (Number(product.stock) === 0) badge = '<span class="badge-label badge-stock">Out of Stock</span>';
+        else if (Number(product.stock) < 30) badge = '<span class="badge-label badge-limited">Limited Stock</span>';
 
         return `
-            <div class="product-card" data-aos="fade-up" data-aos-delay="${(index % 4) * 50}">
-                ${badge}
+            <article class="product-card">
                 <div class="product-image-container">
-                    <img src="${product.imageUrl}" alt="${product.name}" class="product-image" loading="lazy">
+                    ${badge}
+                    <img src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.name)}" class="product-image" loading="lazy">
                 </div>
                 <div class="product-info">
-                    <h3 class="product-name">${product.name}</h3>
+                    <h3 class="product-name">${escapeHtml(product.name)}</h3>
                     <div class="product-rating">
-                        ${Array(5).fill(0).map((_, i) => `<i data-lucide="star" style="width:14px; fill: ${i < 4 ? '#f1c40f' : 'none'};"></i>`).join('')}
-                        <span style="color:var(--text-light); font-size:0.8rem; margin-left:5px;">(4.9)</span>
+                        ${Array.from({ length: 5 }).map((_, index) => `<i data-lucide="star" style="width:14px;fill:${index < 4 ? '#f59e0b' : 'none'}"></i>`).join('')}
+                        <span style="margin-left:6px;color:var(--text-light);font-size:0.82rem;">(4.9)</span>
                     </div>
-                    <p class="product-price">₹${product.price} <span>/ kg</span></p>
+                    <p class="product-price">${formatCurrency(product.price)} <span>/ kg</span></p>
                 </div>
                 <div class="card-actions">
-                    <button onclick="addToCart(${product.id})" class="btn btn-cart" ${product.stock <= 0 ? 'disabled' : ''}>
-                        <i data-lucide="shopping-cart" style="width:16px;"></i> Add
-                    </button>
-                    <button onclick="buyNow(${product.id})" class="btn btn-buy" ${product.stock <= 0 ? 'disabled' : ''}>
-                        Buy Now
-                    </button>
+                    <button type="button" onclick="addToCart(${Number(product.id)})" class="btn-cart" ${Number(product.stock) <= 0 ? 'disabled' : ''}>Add to Cart</button>
+                    <button type="button" onclick="buyNow(${Number(product.id)})" class="btn-buy" ${Number(product.stock) <= 0 ? 'disabled' : ''}>Buy Now</button>
                 </div>
-            </div>
+            </article>
         `;
     }).join('');
-    lucide.createIcons();
+
+    iconRefresh();
 }
 
-// Cart Logic
+function filterCategory(category, element) {
+    appState.store.currentCategory = category;
+    document.querySelectorAll('.filter-btn').forEach(button => button.classList.remove('active'));
+    element?.classList.add('active');
+
+    if (category === 'all') {
+        appState.store.filteredProducts = [...appState.store.allProducts];
+    } else {
+        appState.store.filteredProducts = appState.store.allProducts.filter(product => product.name.includes(category));
+    }
+
+    renderProducts(appState.store.filteredProducts);
+}
+
+function handleSort(criteria) {
+    const products = [...appState.store.filteredProducts];
+    if (criteria === 'low') products.sort((a, b) => a.price - b.price);
+    if (criteria === 'high') products.sort((a, b) => b.price - a.price);
+    renderProducts(products);
+}
+
+async function handleSearch(query) {
+    const term = query.trim().toLowerCase();
+    const hero = document.querySelector('.hero');
+    const badges = document.querySelector('.trust-badges');
+
+    hero?.style.setProperty('display', term ? 'none' : 'grid');
+    badges?.style.setProperty('display', term ? 'none' : 'grid');
+
+    if (!term) {
+        appState.store.filteredProducts = [...appState.store.allProducts];
+        renderProducts(appState.store.filteredProducts);
+        return;
+    }
+
+    try {
+        const response = await fetch(`/api/products/search?keyword=${encodeURIComponent(term)}`);
+        if (!response.ok) throw new Error('Search request failed');
+        appState.store.filteredProducts = await response.json();
+    } catch (error) {
+        appState.store.filteredProducts = appState.store.allProducts.filter(product => product.name.toLowerCase().includes(term));
+    }
+
+    renderProducts(appState.store.filteredProducts);
+}
+function saveCart() {
+    localStorage.setItem('sai_traders_cart', JSON.stringify(appState.store.cart));
+}
+
 function addToCart(productId) {
-    const product = allProducts.find(p => p.id === productId);
+    const product = appState.store.allProducts.find(item => Number(item.id) === Number(productId));
     if (!product) return;
 
-    const existingItem = cart.find(item => item.id === productId);
-    if (existingItem) {
-        existingItem.quantity += 1;
-    } else {
-        cart.push({ ...product, quantity: 1 });
-    }
+    const existing = appState.store.cart.find(item => Number(item.id) === Number(productId));
+    if (existing) existing.quantity += 1;
+    else appState.store.cart.push({ ...product, quantity: 1 });
 
     saveCart();
     updateCartUI();
@@ -113,25 +410,23 @@ function addToCart(productId) {
 }
 
 function updateQuantity(productId, delta) {
-    const item = cart.find(item => item.id === productId);
-    if (item) {
-        item.quantity += delta;
-        if (item.quantity <= 0) {
-            cart = cart.filter(i => i.id !== productId);
-        }
-        saveCart();
-        updateCartUI();
-    }
-}
+    const item = appState.store.cart.find(product => Number(product.id) === Number(productId));
+    if (!item) return;
 
-function removeFromCart(productId) {
-    cart = cart.filter(item => item.id !== productId);
+    item.quantity += delta;
+    if (item.quantity <= 0) {
+        removeFromCart(productId);
+        return;
+    }
+
     saveCart();
     updateCartUI();
 }
 
-function saveCart() {
-    localStorage.setItem('sai_traders_cart', JSON.stringify(cart));
+function removeFromCart(productId) {
+    appState.store.cart = appState.store.cart.filter(item => Number(item.id) !== Number(productId));
+    saveCart();
+    updateCartUI();
 }
 
 function updateCartUI() {
@@ -139,569 +434,876 @@ function updateCartUI() {
     const cartContainer = document.getElementById('cart-items-container');
     const cartTotal = document.getElementById('cart-total-price');
 
+    if (!cartContainer || !cartCount || !cartTotal) return;
+
     let total = 0;
     let count = 0;
 
-    if (cart.length === 0) {
+    if (!appState.store.cart.length) {
         cartContainer.innerHTML = `
             <div class="empty-cart">
                 <i data-lucide="shopping-bag"></i>
-                <p>Your cart is empty</p>
-                <button onclick="hideCart()" class="btn btn-buy" style="margin-top: 15px; padding: 8px 20px;">Shop Now</button>
+                <p>Your cart is empty.</p>
+                <button type="button" class="btn btn-secondary" onclick="hideCart()">Continue Shopping</button>
             </div>
         `;
     } else {
-        cartContainer.innerHTML = cart.map(item => {
-            total += item.price * item.quantity;
-            count += item.quantity;
+        cartContainer.innerHTML = appState.store.cart.map(item => {
+            total += Number(item.price) * Number(item.quantity);
+            count += Number(item.quantity);
             return `
                 <div class="cart-item">
-                    <img src="${item.imageUrl}" alt="${item.name}" class="cart-item-img">
+                    <img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.name)}" class="cart-item-img">
                     <div class="cart-item-info">
-                        <h4>${item.name}</h4>
+                        <h4>${escapeHtml(item.name)}</h4>
                         <div class="cart-item-qty">
-                            <button class="qty-btn" onclick="updateQuantity(${item.id}, -1)">-</button>
-                            <span>${item.quantity}</span>
-                            <button class="qty-btn" onclick="updateQuantity(${item.id}, 1)">+</button>
-                            <span class="cart-item-price" style="margin-left: auto;">₹${item.price * item.quantity}</span>
+                            <button type="button" class="qty-btn" onclick="updateQuantity(${Number(item.id)}, -1)">-</button>
+                            <span>${Number(item.quantity)}</span>
+                            <button type="button" class="qty-btn" onclick="updateQuantity(${Number(item.id)}, 1)">+</button>
+                            <span class="cart-item-price" style="margin-left:auto;">${formatCurrency(Number(item.price) * Number(item.quantity))}</span>
                         </div>
                     </div>
-                    <button onclick="removeFromCart(${item.id})" style="background:none; border:none; color:var(--danger); cursor:pointer; padding: 5px;">
-                        <i data-lucide="trash-2" style="width:18px;"></i>
+                    <button type="button" onclick="removeFromCart(${Number(item.id)})" class="icon-btn" aria-label="Remove item">
+                        <i data-lucide="trash-2"></i>
                     </button>
                 </div>
             `;
         }).join('');
     }
 
-    cartCount.innerText = count;
-    cartTotal.innerText = `₹${total}`;
-    lucide.createIcons();
+    cartCount.textContent = String(count);
+    cartTotal.textContent = formatCurrency(total);
+    iconRefresh();
 }
 
-// Search & Filtering
-async function handleSearch(query) {
-    const term = query.toLowerCase().trim();
-    const hero = document.querySelector('.hero');
-    const filters = document.querySelector('.filters-section');
-    const trustBadges = document.querySelector('.trust-badges');
+function showCart() {
+    document.getElementById('cart-sidebar')?.classList.add('active');
+    document.getElementById('cart-overlay')?.classList.add('active');
+    document.body.classList.add('modal-open');
+}
 
-    if (term.length > 0) {
-        // Hide Hero and other sections during search
-        if (hero) hero.style.display = 'none';
-        if (trustBadges) trustBadges.style.display = 'none';
-        
-        try {
-            const response = await fetch(`/api/products/search?keyword=${encodeURIComponent(term)}`);
-            if (response.ok) {
-                filteredProducts = await response.json();
-                renderProducts(filteredProducts);
-            }
-        } catch (error) {
-            // Local fallback filtering if API fails
-            filteredProducts = allProducts.filter(p => p.name.toLowerCase().includes(term));
-            renderProducts(filteredProducts);
-        }
-    } else {
-        // Restore Hero and other sections when search is cleared
-        if (hero) hero.style.display = 'flex';
-        if (trustBadges) trustBadges.style.display = 'flex';
-        
-        filteredProducts = [...allProducts];
-        renderProducts(filteredProducts);
+function hideCart() {
+    document.getElementById('cart-sidebar')?.classList.remove('active');
+    document.getElementById('cart-overlay')?.classList.remove('active');
+    if (!document.querySelector('.modal.is-open')) {
+        document.body.classList.remove('modal-open');
     }
 }
 
-function filterCategory(category, element) {
-    currentCategory = category;
-    
-    // Update active UI
-    document.querySelectorAll('.filter-btn').forEach(btn => btn.classList.remove('active'));
-    element.classList.add('active');
-
-    if (category === 'all') {
-        filteredProducts = [...allProducts];
-    } else {
-        filteredProducts = allProducts.filter(p => p.name.includes(category));
-    }
-    renderProducts(filteredProducts);
+function toggleMenu() {
+    document.querySelector('.nav-links')?.classList.toggle('active');
 }
 
-function handleSort(criteria) {
-    const products = [...filteredProducts];
-    if (criteria === 'low') products.sort((a, b) => a.price - b.price);
-    else if (criteria === 'high') products.sort((a, b) => b.price - a.price);
-    renderProducts(products);
-}
-
-// WhatsApp Integration
 async function checkoutWhatsApp() {
-    if (cart.length === 0) return;
-
-    const customerName = prompt("Please enter your name:");
-    const phone = prompt("Please enter your phone number:");
-    const address = prompt("Please enter your delivery address:");
-
-    if (!customerName || !phone || !address) {
-        alert("All details are required to place an order.");
+    if (!appState.store.cart.length) {
+        showToast('Add at least one item before checkout.', 'error');
         return;
     }
 
-    let productDetails = cart.map(item => `${item.name} (${item.quantity} kg)`).join(", ");
-    let totalQuantity = cart.reduce((sum, item) => sum + item.quantity, 0);
-    let totalPrice = cart.reduce((sum, item) => sum + (item.price * item.quantity), 0);
+    const customerName = window.prompt('Please enter your name:');
+    const phone = window.prompt('Please enter your phone number:');
+    const address = window.prompt('Please enter your delivery address:');
 
-    const orderData = {
-        customerName: customerName,
-        phone: phone,
-        address: address,
-        productDetails: productDetails,
-        totalQuantity: totalQuantity,
-        totalPrice: totalPrice,
-        paymentMethod: "Cash on Delivery",
-        status: "Pending"
+    if (!customerName || !phone || !address) {
+        showToast('All checkout details are required.', 'error');
+        return;
+    }
+
+    const totalQuantity = appState.store.cart.reduce((sum, item) => sum + Number(item.quantity), 0);
+    const totalPrice = appState.store.cart.reduce((sum, item) => sum + Number(item.price) * Number(item.quantity), 0);
+    const productDetails = appState.store.cart.map(item => `${item.name} (${item.quantity} kg)`).join(', ');
+
+    const payload = {
+        customerName,
+        phone,
+        address,
+        productDetails,
+        totalQuantity,
+        totalPrice,
+        paymentMethod: 'Cash on Delivery',
+        status: 'Pending'
     };
 
     try {
         const response = await fetch('/api/orders', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(orderData)
+            body: JSON.stringify(payload)
         });
 
-        if (response.ok) {
-            let message = `*Order from Sai Traders Website*\n\n`;
-            message += `*Customer:* ${customerName}\n`;
-            message += `*Phone:* ${phone}\n`;
-            message += `*Address:* ${address}\n\n`;
-            
-            cart.forEach(item => {
-                message += `✅ *${item.name}*\n   Qty: ${item.quantity} kg | Price: ₹${item.price * item.quantity}\n`;
-            });
+        if (!response.ok) throw new Error('Order creation failed');
 
-            message += `\n*Grand Total: ₹${totalPrice}*\n\nPlease confirm my order.`;
-            
-            localStorage.removeItem('sai_traders_cart');
-            cart = [];
-            updateCartUI();
-            hideCart();
-            
-            window.open(`https://wa.me/919637324010?text=${encodeURIComponent(message)}`, '_blank');
-        }
+        let message = `*Order from Sai Traders Website*\n\n`;
+        message += `*Customer:* ${customerName}\n`;
+        message += `*Phone:* ${phone}\n`;
+        message += `*Address:* ${address}\n\n`;
+        appState.store.cart.forEach(item => {
+            message += `- *${item.name}*\n  Qty: ${item.quantity} kg | Price: ${formatCurrency(Number(item.price) * Number(item.quantity))}\n`;
+        });
+        message += `\n*Grand Total:* ${formatCurrency(totalPrice)}`;
+
+        appState.store.cart = [];
+        saveCart();
+        updateCartUI();
+        hideCart();
+        window.open(`https://wa.me/919637324010?text=${encodeURIComponent(message)}`, '_blank');
     } catch (error) {
-        console.error('Error placing order:', error);
-        alert("Failed to place order. Please try again.");
+        console.error(error);
+        showToast('Failed to place order. Please try again.', 'error');
     }
 }
 
 function buyNow(productId) {
-    const product = allProducts.find(p => p.id === productId);
+    const product = appState.store.allProducts.find(item => Number(item.id) === Number(productId));
     if (!product) return;
 
-    const message = `*Quick Order: Sai Traders*\n\nI want to buy:\n✅ *${product.name}*\nQty: 1 kg\nPrice: ₹${product.price}\n\nPlease confirm availability.`;
+    const message = `*Quick Order: Sai Traders*\n\nI want to buy:\n- *${product.name}*\nQty: 1 kg\nPrice: ${formatCurrency(product.price)}\n\nPlease confirm availability.`;
     window.open(`https://wa.me/919637324010?text=${encodeURIComponent(message)}`, '_blank');
 }
 
-// Sidebar Controls
-function showCart() {
-    document.getElementById('cart-sidebar').classList.add('active');
-    document.getElementById('cart-overlay').classList.add('active');
-    document.body.style.overflow = 'hidden';
+function initAdminDashboard() {
+    if (!document.body.classList.contains('admin-layout')) return;
+
+    bindAdminEvents();
+    loadDashboardStats();
+    loadAdminProducts();
+    loadOrders();
 }
 
-function hideCart() {
-    document.getElementById('cart-sidebar').classList.remove('active');
-    document.getElementById('cart-overlay').classList.remove('active');
-    document.body.style.overflow = 'auto';
+function bindAdminEvents() {
+    document.querySelectorAll('.sidebar-link').forEach(button => {
+        button.addEventListener('click', () => setAdminSection(button.dataset.section));
+    });
+
+    document.querySelectorAll('[data-jump-section]').forEach(button => {
+        button.addEventListener('click', () => setAdminSection(button.dataset.jumpSection));
+    });
+
+    document.getElementById('sidebar-toggle')?.addEventListener('click', toggleAdminSidebar);
+    document.getElementById('admin-backdrop')?.addEventListener('click', closeAdminSidebar);
+    document.getElementById('add-product-btn')?.addEventListener('click', () => openProductModal('add'));
+    document.getElementById('product-search')?.addEventListener('input', debounce(event => {
+        appState.admin.productQuery = event.target.value.trim().toLowerCase();
+        appState.admin.productPage = 1;
+        renderAdminProducts();
+    }, 180));
+
+    document.getElementById('order-search')?.addEventListener('input', debounce(event => {
+        appState.admin.orderQuery = event.target.value.trim().toLowerCase();
+        appState.admin.orderPage = 1;
+        renderOrders();
+    }, 180));
+
+    document.getElementById('order-status-filter')?.addEventListener('change', event => {
+        appState.admin.orderStatus = event.target.value;
+        appState.admin.orderPage = 1;
+        renderOrders();
+    });
+
+    document.getElementById('export-orders-btn')?.addEventListener('click', exportOrders);
+    document.getElementById('product-form')?.addEventListener('submit', submitProductForm);
+
+    ['p-name', 'p-price', 'p-stock', 'p-image'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', () => clearFieldError(id));
+    });
+
+    document.getElementById('confirm-cancel-btn')?.addEventListener('click', () => resolveConfirm(false));
+    document.getElementById('confirm-accept-btn')?.addEventListener('click', () => resolveConfirm(true));
 }
 
-// Navbar Effects
-window.addEventListener('scroll', () => {
-    const nav = document.querySelector('.navbar');
-    if (window.scrollY > 50) nav.classList.add('sticky');
-    else nav.classList.remove('sticky');
-});
-
-// Mobile Menu
-function toggleMenu() {
-    document.querySelector('.nav-links').classList.toggle('active');
+function toggleAdminSidebar() {
+    const sidebar = document.getElementById('admin-sidebar');
+    const backdrop = document.getElementById('admin-backdrop');
+    if (!sidebar || !backdrop) return;
+    const shouldOpen = !sidebar.classList.contains('is-open');
+    sidebar.classList.toggle('is-open', shouldOpen);
+    backdrop.classList.toggle('is-visible', shouldOpen);
 }
 
-// Event Listeners
-document.addEventListener('DOMContentLoaded', () => {
-    fetchProducts();
-    
-    document.getElementById('search-bar').addEventListener('input', (e) => handleSearch(e.target.value));
-    document.getElementById('cart-toggle').addEventListener('click', showCart);
-    document.getElementById('cart-close').addEventListener('click', hideCart);
-    document.getElementById('cart-overlay').addEventListener('click', hideCart);
-    document.querySelector('.menu-toggle').addEventListener('click', toggleMenu);
-});
+function closeAdminSidebar() {
+    document.getElementById('admin-sidebar')?.classList.remove('is-open');
+    document.getElementById('admin-backdrop')?.classList.remove('is-visible');
+}
 
-// ==========================================
-// ADMIN DASHBOARD LOGIC
-// ==========================================
-
-function showSection(sectionId, element) {
-    // Hide all sections
-    document.querySelectorAll('.dashboard-section').forEach(s => s.style.display = 'none');
-    // Show target section
-    const target = document.getElementById(`section-${sectionId}`);
-    if (target) {
-        target.style.display = 'block';
-        if (sectionId === 'overview') {
-            loadDashboardStats();
-            initCharts();
+function setAdminSection(section) {
+    const titleMap = {
+        overview: {
+            title: 'Dashboard Overview',
+            subtitle: 'Track sales, inventory, and customer orders in one place.'
+        },
+        products: {
+            title: 'Inventory Management',
+            subtitle: 'Review catalog health, search products, and edit stock cleanly.'
+        },
+        orders: {
+            title: 'Order Operations',
+            subtitle: 'Manage order progress, customer details, and exports.'
         }
+    };
+
+    appState.admin.currentSection = section;
+    document.querySelectorAll('[data-section-panel]').forEach(panel => {
+        panel.hidden = panel.dataset.sectionPanel !== section;
+    });
+    document.querySelectorAll('.sidebar-link').forEach(button => {
+        button.classList.toggle('is-active', button.dataset.section === section);
+    });
+
+    document.getElementById('section-title').textContent = titleMap[section]?.title || 'Admin Dashboard';
+    document.getElementById('section-subtitle').textContent = titleMap[section]?.subtitle || '';
+
+    if (section === 'overview') {
+        renderCharts();
     }
-    
-    // Update sidebar active state
-    document.querySelectorAll('.sidebar-menu a').forEach(a => a.classList.remove('active'));
-    if (element) {
-        element.classList.add('active');
-    } else {
-        // Find link by sectionId if element is not provided (e.g., initial load)
-        const links = document.querySelectorAll('.sidebar-menu a');
-        links.forEach(link => {
-            if (link.getAttribute('onclick')?.includes(sectionId)) {
-                link.classList.add('active');
-            }
-        });
-    }
-    
-    // Update header title
-    const titles = { 'overview': 'Dashboard Overview', 'products': 'Inventory Management', 'orders': 'Recent Orders' };
-    const titleEl = document.getElementById('section-title');
-    if (titleEl) titleEl.innerText = titles[sectionId] || 'Admin Dashboard';
+
+    closeAdminSidebar();
 }
 
 async function loadDashboardStats() {
     try {
         const response = await fetch('/admin/api/stats');
-        if (response.ok) {
-            const stats = await response.json();
-            document.getElementById('stat-total-products').innerText = stats.totalProducts;
-            document.getElementById('stat-total-orders').innerText = stats.totalOrders;
-            document.getElementById('stat-total-revenue').innerText = `₹${stats.totalRevenue.toLocaleString()}`;
-            document.getElementById('stat-low-stock').innerText = stats.lowStockCount;
-        }
+        if (!response.ok) throw new Error('Failed to fetch dashboard stats');
+        const stats = await response.json();
+        document.getElementById('stat-total-products').textContent = Number(stats.totalProducts || 0);
+        document.getElementById('stat-total-orders').textContent = Number(stats.totalOrders || 0);
+        document.getElementById('stat-total-revenue').textContent = formatCurrency(stats.totalRevenue || 0);
+        document.getElementById('stat-low-stock').textContent = Number(stats.lowStockCount || 0);
     } catch (error) {
-        console.error('Error loading stats:', error);
+        console.error(error);
+        showToast('Unable to load dashboard stats.', 'error');
     }
 }
-
-let salesChart, productsChart;
-
-function initCharts() {
-    const ctxSales = document.getElementById('salesChart').getContext('2d');
-    const ctxProducts = document.getElementById('productsChart').getContext('2d');
-
-    if (salesChart) salesChart.destroy();
-    if (productsChart) productsChart.destroy();
-
-    salesChart = new Chart(ctxSales, {
-        type: 'line',
-        data: {
-            labels: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun'],
-            datasets: [{
-                label: 'Sales (₹)',
-                data: [12000, 19000, 15000, 25000, 22000, 30000],
-                borderColor: '#d4af37',
-                tension: 0.4,
-                fill: true,
-                backgroundColor: 'rgba(212, 175, 55, 0.1)'
-            }]
-        },
-        options: { responsive: true, plugins: { legend: { display: false } } }
-    });
-
-    productsChart = new Chart(ctxProducts, {
-        type: 'doughnut',
-        data: {
-            labels: ['Cashew', 'Almond', 'Pistachio', 'Walnut'],
-            datasets: [{
-                data: [30, 25, 20, 25],
-                backgroundColor: ['#d4af37', '#b8860b', '#1a1a1a', '#666666']
-            }]
-        },
-        options: { responsive: true }
-    });
-}
-
-// Admin Product Management
 async function loadAdminProducts() {
-    const tbody = document.getElementById('admin-product-list');
-    if (!tbody) return;
-
-    // Loading state
-    tbody.innerHTML = `<tr><td colspan="5" style="text-align:center; padding:50px;"><div class="skeleton-text" style="width:50%; margin:auto;"></div></td></tr>`;
+    renderTableLoading('admin-product-list', 5);
 
     try {
         const response = await fetch('/api/products');
-        const products = await response.json();
-        allProducts = products; 
-        
-        if (products.length === 0) {
-            tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:50px; color:var(--text-light);"><i data-lucide="package-search" style="width:40px; height:40px; display:block; margin:0 auto 10px;"></i>No products found. Add your first product!</td></tr>';
-            lucide.createIcons();
-            return;
-        }
-        
-        tbody.innerHTML = products.map(p => `
-            <tr>
-                <td>
-                    <div style="display:flex; align-items:center; gap:12px;">
-                        <img src="${p.imageUrl}" width="45" height="45" style="border-radius:8px; object-fit:cover; border:1px solid #eee;">
-                        <span style="font-weight:600; color:var(--secondary);">${p.name}</span>
-                    </div>
-                </td>
-                <td style="font-weight:600; color:var(--primary-dark);">₹${p.price}</td>
-                <td style="font-weight:500;">${p.stock} kg</td>
-                <td>
-                    <span class="badge ${p.stock <= 0 ? 'badge-cancelled' : (p.stock < 50 ? 'badge-pending' : 'badge-completed')}">
-                        ${p.stock <= 0 ? 'Out of Stock' : (p.stock < 50 ? 'Low Stock' : 'Healthy')}
-                    </span>
-                </td>
-                <td>
-                    <div class="actions">
-                        <button class="btn-sm btn-edit" onclick="openProductModal('edit', ${p.id})" title="Edit Product"><i data-lucide="edit-3" style="width:14px;"></i> Edit</button>
-                        <button class="btn-sm btn-delete" onclick="deleteProduct(${p.id})" title="Delete Product"><i data-lucide="trash-2" style="width:14px;"></i> Delete</button>
-                    </div>
-                </td>
-            </tr>
-        `).join('');
-        lucide.createIcons();
+        if (!response.ok) throw new Error('Failed to fetch products');
+        appState.admin.products = await response.json();
+        appState.store.allProducts = appState.admin.products;
+        renderAdminProducts();
+        renderOverviewInsights();
+        renderCharts();
     } catch (error) {
-        console.error('Error loading admin products:', error);
-        tbody.innerHTML = '<tr><td colspan="5" style="text-align:center; padding:50px; color:var(--danger);">Failed to load products. Please check your connection.</td></tr>';
+        console.error(error);
+        document.getElementById('admin-product-list').innerHTML = createErrorState('Failed to load products.', 5);
+        iconRefresh();
     }
 }
 
-function openProductModal(mode, productId = null) {
-    const modal = document.getElementById('product-modal');
-    const form = document.getElementById('product-form');
-    const title = document.getElementById('product-modal-title');
-    
-    form.reset();
-    document.getElementById('p-id').value = '';
-    
-    if (mode === 'edit' && productId) {
-        title.innerText = 'Edit Product';
-        const product = allProducts.find(p => p.id == productId);
-        if (product) {
-            document.getElementById('p-id').value = product.id;
-            document.getElementById('p-name').value = product.name;
-            document.getElementById('p-price').value = product.price;
-            document.getElementById('p-stock').value = product.stock;
-            document.getElementById('p-image').value = product.imageUrl;
-        }
-    } else {
-        title.innerText = 'Add New Product';
-    }
-    
-    modal.style.display = 'block';
+function getFilteredAdminProducts() {
+    const query = appState.admin.productQuery;
+    return appState.admin.products.filter(product => {
+        if (!query) return true;
+        return String(product.name || '').toLowerCase().includes(query);
+    });
 }
 
-function closeModal(modalId) {
-    document.getElementById(modalId).style.display = 'none';
+function getProductStatus(product) {
+    if (Number(product.stock) <= 0) {
+        return { label: 'Out of Stock', className: 'status-cancelled' };
+    }
+    if (Number(product.stock) < 50) {
+        return { label: 'Low Stock', className: 'status-pending' };
+    }
+    return { label: 'Healthy', className: 'status-completed' };
 }
 
-document.getElementById('product-form')?.addEventListener('submit', async (e) => {
-    e.preventDefault();
-    const id = document.getElementById('p-id').value;
-    const product = {
-        name: document.getElementById('p-name').value,
-        price: parseFloat(document.getElementById('p-price').value),
-        stock: parseFloat(document.getElementById('p-stock').value),
-        imageUrl: document.getElementById('p-image').value
-    };
-
-    const method = id ? 'PUT' : 'POST';
-    const url = id ? `/api/products/${id}` : '/api/products';
-
-    try {
-        const response = await fetch(url, {
-            method: method,
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify(product)
-        });
-        if (response.ok) {
-            alert('Product saved successfully!');
-            closeModal('product-modal');
-            await loadAdminProducts(); // Wait for reload
-            await fetchProducts();      // Update main site list too if needed
-            loadDashboardStats();
-        }
-    } catch (error) {
-        console.error('Error saving product:', error);
-    }
-});
-
-async function deleteProduct(id) {
-    if (!confirm('Are you sure you want to delete this product?')) return;
-    try {
-        const response = await fetch(`/api/products/${id}`, { method: 'DELETE' });
-        if (response.ok) {
-            alert('Product deleted successfully!');
-            loadAdminProducts();
-            loadDashboardStats();
-        }
-    } catch (error) {
-        console.error('Error deleting product:', error);
-    }
-}
-
-// Order Management
-async function loadOrders(query = '') {
-    const tbody = document.getElementById('admin-order-list');
+function renderAdminProducts() {
+    const tbody = document.getElementById('admin-product-list');
     if (!tbody) return;
 
-    // Loading state
-    tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:50px;"><div class="skeleton-text" style="width:50%; margin:auto;"></div></td></tr>';
+    const filtered = getFilteredAdminProducts();
+    const pageData = paginate(filtered, appState.admin.productPage, appState.admin.productPageSize);
+    appState.admin.productPage = pageData.page;
 
-    try {
-        const response = await fetch(`/admin/api/orders${query ? `?query=${query}` : ''}`);
-        const orders = await response.json();
-
-        if (orders.length === 0) {
-            tbody.innerHTML = `
+    if (!filtered.length) {
+        tbody.innerHTML = createEmptyState('package-search', 'No products found', 'Try a different product name or add a new item.', 5);
+    } else {
+        tbody.innerHTML = pageData.items.map(product => {
+            const status = getProductStatus(product);
+            return `
                 <tr>
-                    <td colspan="7" style="text-align:center; padding:50px; color:var(--text-light);">
-                        <i data-lucide="shopping-bag" style="width:40px; height:40px; display:block; margin:0 auto 10px; opacity:0.5;"></i>
-                        No orders found.
+                    <td>
+                        <div class="table-product">
+                            <img src="${escapeHtml(product.imageUrl || '')}" alt="${escapeHtml(product.name)}">
+                            <div>
+                                <strong>${escapeHtml(product.name)}</strong>
+                                <div class="table-summary">Category: ${escapeHtml(getCategoryFromName(product.name))}</div>
+                            </div>
+                        </div>
+                    </td>
+                    <td><strong>${formatCurrency(product.price)}</strong></td>
+                    <td>${Number(product.stock)} kg</td>
+                    <td><span class="status-badge ${status.className}">${status.label}</span></td>
+                    <td>
+                        <div class="actions-row">
+                            <button type="button" class="btn btn-secondary" onclick="openProductModal('edit', ${Number(product.id)})">Edit</button>
+                            <button type="button" class="btn btn-danger" onclick="deleteProduct(${Number(product.id)})">Delete</button>
+                        </div>
                     </td>
                 </tr>
             `;
-            lucide.createIcons();
-            return;
-        }
+        }).join('');
+    }
 
-        tbody.innerHTML = orders.map(o => `
+    document.getElementById('product-table-summary').textContent = filtered.length
+        ? `Showing ${pageData.items.length} of ${filtered.length} products`
+        : 'No product records to show';
+
+    renderPagination('product-pagination', pageData.page, pageData.totalPages, nextPage => {
+        appState.admin.productPage = nextPage;
+        renderAdminProducts();
+    });
+
+    iconRefresh();
+}
+
+function openProductModal(mode, productId = null) {
+    clearProductValidation();
+    const title = document.getElementById('product-modal-title');
+    const form = document.getElementById('product-form');
+    if (!title || !form) return;
+
+    form.reset();
+    document.getElementById('p-id').value = '';
+
+    if (mode === 'edit') {
+        const product = appState.admin.products.find(item => Number(item.id) === Number(productId));
+        if (!product) return;
+        title.textContent = 'Edit Product';
+        document.getElementById('p-id').value = product.id;
+        document.getElementById('p-name').value = product.name || '';
+        document.getElementById('p-price').value = product.price || '';
+        document.getElementById('p-stock').value = product.stock || '';
+        document.getElementById('p-image').value = product.imageUrl || '';
+    } else {
+        title.textContent = 'Add Product';
+    }
+
+    openModal('product-modal');
+}
+
+function clearFieldError(id) {
+    const input = document.getElementById(id);
+    const error = document.getElementById(`${id}-error`);
+    input?.closest('.form-group')?.classList.remove('is-invalid');
+    if (error) error.textContent = '';
+}
+
+function setFieldError(id, message) {
+    const input = document.getElementById(id);
+    const error = document.getElementById(`${id}-error`);
+    input?.closest('.form-group')?.classList.add('is-invalid');
+    if (error) error.textContent = message;
+}
+
+function clearProductValidation() {
+    ['p-name', 'p-price', 'p-stock', 'p-image'].forEach(clearFieldError);
+}
+
+function validateProductForm() {
+    clearProductValidation();
+
+    const values = {
+        name: document.getElementById('p-name').value.trim(),
+        price: document.getElementById('p-price').value.trim(),
+        stock: document.getElementById('p-stock').value.trim(),
+        image: document.getElementById('p-image').value.trim()
+    };
+
+    let valid = true;
+
+    if (!values.name) {
+        setFieldError('p-name', 'Product name is required.');
+        valid = false;
+    }
+
+    if (!values.price || Number(values.price) <= 0) {
+        setFieldError('p-price', 'Enter a valid price greater than zero.');
+        valid = false;
+    }
+
+    if (values.stock === '' || Number(values.stock) < 0) {
+        setFieldError('p-stock', 'Stock cannot be negative.');
+        valid = false;
+    }
+
+    if (values.image) {
+        try {
+            new URL(values.image);
+        } catch {
+            setFieldError('p-image', 'Image URL must be a valid absolute URL.');
+            valid = false;
+        }
+    }
+
+    return valid;
+}
+
+async function submitProductForm(event) {
+    event.preventDefault();
+    if (!validateProductForm()) {
+        showToast('Please fix the highlighted product fields.', 'error');
+        return;
+    }
+
+    const submitButton = document.getElementById('product-submit-btn');
+    const id = document.getElementById('p-id').value;
+    const payload = {
+        name: document.getElementById('p-name').value.trim(),
+        price: Number(document.getElementById('p-price').value),
+        stock: Number(document.getElementById('p-stock').value),
+        imageUrl: document.getElementById('p-image').value.trim()
+    };
+
+    setLoadingButton(submitButton, true, 'Saving...');
+
+    try {
+        const response = await fetch(id ? `/api/products/${id}` : '/api/products', {
+            method: id ? 'PUT' : 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload)
+        });
+
+        if (!response.ok) throw new Error('Failed to save product');
+
+        closeModal('product-modal');
+        await loadAdminProducts();
+        await loadDashboardStats();
+        showToast(id ? 'Product updated successfully.' : 'Product created successfully.', 'success');
+    } catch (error) {
+        console.error(error);
+        showToast('Failed to save product.', 'error');
+    } finally {
+        setLoadingButton(submitButton, false);
+    }
+}
+
+async function deleteProduct(id) {
+    const confirmed = await confirmAction({
+        title: 'Delete product?',
+        description: 'This product will be permanently removed from the catalog.',
+        confirmLabel: 'Delete product'
+    });
+    if (!confirmed) return;
+
+    try {
+        const response = await fetch(`/api/products/${id}`, { method: 'DELETE' });
+        if (!response.ok) throw new Error('Delete failed');
+
+        await loadAdminProducts();
+        await loadDashboardStats();
+        showToast('Product deleted successfully.', 'success');
+    } catch (error) {
+        console.error(error);
+        showToast('Failed to delete product.', 'error');
+    }
+}
+
+async function loadOrders() {
+    renderTableLoading('admin-order-list', 7);
+
+    try {
+        const response = await fetch('/admin/api/orders');
+        if (!response.ok) throw new Error('Failed to fetch orders');
+        appState.admin.orders = await response.json();
+        renderOrders();
+        renderOverviewInsights();
+        renderCharts();
+    } catch (error) {
+        console.error(error);
+        document.getElementById('admin-order-list').innerHTML = createErrorState('Failed to load orders.', 7);
+        iconRefresh();
+    }
+}
+
+function getFilteredOrders() {
+    const query = appState.admin.orderQuery;
+    const status = appState.admin.orderStatus;
+
+    return appState.admin.orders.filter(order => {
+        const matchesQuery = !query || [
+            order.customerName,
+            order.phone,
+            order.productDetails,
+            String(order.id)
+        ].some(value => String(value || '').toLowerCase().includes(query));
+
+        const matchesStatus = status === 'all' || order.status === status;
+        return matchesQuery && matchesStatus;
+    });
+}
+
+function renderOrders() {
+    const tbody = document.getElementById('admin-order-list');
+    if (!tbody) return;
+
+    const filtered = getFilteredOrders();
+    const pageData = paginate(filtered, appState.admin.orderPage, appState.admin.orderPageSize);
+    appState.admin.orderPage = pageData.page;
+
+    if (!filtered.length) {
+        tbody.innerHTML = createEmptyState('shopping-bag', 'No orders found', 'Try a broader search or a different status filter.', 7);
+    } else {
+        tbody.innerHTML = pageData.items.map(order => `
             <tr>
-                <td><span style="font-weight:700; color:var(--primary-dark);">#${o.id}</span></td>
+                <td><strong>#${Number(order.id)}</strong></td>
                 <td>
-                    <div style="font-weight:600; color:var(--secondary);">${o.customerName}</div>
-                    <div style="font-size:0.8rem; color:var(--text-light);"><i data-lucide="phone" style="width:10px; height:10px; display:inline-block;"></i> ${o.phone}</div>
-                </td>
-                <td>
-                    <div style="max-width:200px; font-size:0.85rem; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; color:var(--text-dark);" title="${o.productDetails}">
-                        ${o.productDetails}
+                    <div class="order-customer">
+                        <strong>${escapeHtml(order.customerName)}</strong>
+                        <span class="table-summary">${escapeHtml(order.phone)}</span>
                     </div>
                 </td>
-                <td style="font-weight:700;">₹${o.totalPrice.toLocaleString()}</td>
+                <td><div title="${escapeHtml(order.productDetails)}">${escapeHtml(order.productDetails)}</div></td>
+                <td><strong>${formatCurrency(order.totalPrice)}</strong></td>
+                <td><span class="status-badge status-${String(order.status || '').toLowerCase()}">${escapeHtml(order.status)}</span></td>
+                <td>${new Date(order.orderDate).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' })}</td>
                 <td>
-                    <span class="badge badge-${o.status.toLowerCase()}">${o.status}</span>
-                </td>
-                <td style="color:var(--text-light); font-size:0.9rem;">${new Date(o.orderDate).toLocaleDateString()}</td>
-                <td>
-                    <div class="actions">
-                        <button class="btn-sm btn-edit" onclick="openOrderModal(${o.id})" title="View Details"><i data-lucide="eye" style="width:14px;"></i> View</button>
-                        <button class="btn-sm btn-delete" onclick="deleteOrder(${o.id})" title="Delete Order"><i data-lucide="trash-2" style="width:14px;"></i> Delete</button>
+                    <div class="actions-row">
+                        <button type="button" class="btn btn-secondary" onclick="openOrderModal(${Number(order.id)})">View</button>
+                        <button type="button" class="btn btn-danger" onclick="deleteOrder(${Number(order.id)})">Delete</button>
                     </div>
                 </td>
             </tr>
         `).join('');
-        lucide.createIcons();
-    } catch (error) {
-        console.error('Error loading orders:', error);
-        tbody.innerHTML = '<tr><td colspan="7" style="text-align:center; padding:50px; color:var(--danger);">Failed to load orders.</td></tr>';
     }
+
+    document.getElementById('order-table-summary').textContent = filtered.length
+        ? `Showing ${pageData.items.length} of ${filtered.length} orders`
+        : 'No order records to show';
+
+    renderPagination('order-pagination', pageData.page, pageData.totalPages, nextPage => {
+        appState.admin.orderPage = nextPage;
+        renderOrders();
+    });
+
+    iconRefresh();
+}
+function renderOverviewInsights() {
+    renderLowStockList();
+    renderOrderInsights();
 }
 
-function searchOrders() {
-    const query = document.getElementById('order-search').value;
-    loadOrders(query);
-}
+function renderLowStockList() {
+    const container = document.getElementById('low-stock-list');
+    if (!container) return;
 
-async function openOrderModal(orderId) {
-    try {
-        const response = await fetch(`/admin/api/orders`);
-        const orders = await response.json();
-        const order = orders.find(o => o.id === orderId);
-        if (!order) return;
+    const lowStock = [...appState.admin.products]
+        .filter(product => Number(product.stock) < 50)
+        .sort((a, b) => Number(a.stock) - Number(b.stock))
+        .slice(0, 4);
 
-        document.getElementById('order-id-display').innerText = order.id;
-        const detailsContainer = document.getElementById('order-details-content');
-        
-        detailsContainer.innerHTML = `
-            <div>
-                <h4>Customer Information</h4>
-                <p><strong>Name:</strong> ${order.customerName}</p>
-                <p><strong>Phone:</strong> ${order.phone}</p>
-                <p><strong>Address:</strong> ${order.address}</p>
-            </div>
-            <div>
-                <h4>Order Summary</h4>
-                <p><strong>Products:</strong> ${order.productDetails}</p>
-                <p><strong>Total:</strong> ₹${order.totalPrice.toLocaleString()}</p>
-                <p><strong>Status:</strong> <span class="badge badge-${order.status.toLowerCase()}">${order.status}</span></p>
+    if (!lowStock.length) {
+        container.innerHTML = `
+            <div class="empty-state">
+                <i data-lucide="badge-check"></i>
+                <h3>Inventory looks healthy</h3>
+                <p>No low-stock products need attention right now.</p>
             </div>
         `;
-
-        const completeBtn = document.getElementById('btn-complete-order');
-        completeBtn.onclick = () => updateOrderStatus(order.id, 'Completed');
-        completeBtn.style.display = order.status === 'Completed' ? 'none' : 'block';
-
-        document.getElementById('btn-delete-order').onclick = () => {
-            deleteOrder(order.id);
-            closeModal('order-modal');
-        };
-
-        document.getElementById('order-modal').style.display = 'block';
-    } catch (error) {
-        console.error('Error loading order details:', error);
+        iconRefresh();
+        return;
     }
+
+    container.innerHTML = lowStock.map(product => {
+        const status = getProductStatus(product);
+        return `
+            <div class="state-item">
+                <div>
+                    <h4>${escapeHtml(product.name)}</h4>
+                    <small>${Number(product.stock)} kg remaining</small>
+                </div>
+                <span class="state-pill ${status.className.includes('cancelled') ? 'danger' : 'warning'}">${status.label}</span>
+            </div>
+        `;
+    }).join('');
+
+    iconRefresh();
+}
+
+function renderOrderInsights() {
+    const container = document.getElementById('order-insights');
+    if (!container) return;
+
+    const total = appState.admin.orders.length;
+    const pending = appState.admin.orders.filter(order => order.status === 'Pending').length;
+    const completed = appState.admin.orders.filter(order => order.status === 'Completed').length;
+    const recent = [...appState.admin.orders]
+        .sort((a, b) => new Date(b.orderDate) - new Date(a.orderDate))
+        .slice(0, 2);
+
+    if (!total) {
+        container.innerHTML = `
+            <div class="empty-state">
+                <i data-lucide="clipboard-x"></i>
+                <h3>No orders yet</h3>
+                <p>Orders will appear here once customers start purchasing.</p>
+            </div>
+        `;
+        iconRefresh();
+        return;
+    }
+
+    const recentMarkup = recent.map(order => `
+        <div class="order-card">
+            <div>
+                <strong>#${Number(order.id)} • ${escapeHtml(order.customerName)}</strong>
+                <div class="table-summary">${escapeHtml(order.productDetails)}</div>
+            </div>
+            <span class="status-badge status-${String(order.status || '').toLowerCase()}">${escapeHtml(order.status)}</span>
+        </div>
+    `).join('');
+
+    container.innerHTML = `
+        <div class="overview-metric">
+            <div>
+                <strong>${pending}</strong>
+                <span>Pending orders</span>
+            </div>
+            <span class="state-pill warning">Action needed</span>
+        </div>
+        <div class="overview-metric">
+            <div>
+                <strong>${completed}</strong>
+                <span>Completed orders</span>
+            </div>
+            <span class="state-pill success">Up to date</span>
+        </div>
+        ${recentMarkup}
+    `;
+
+    iconRefresh();
+}
+
+function renderCharts() {
+    const salesCanvas = document.getElementById('salesChart');
+    const productsCanvas = document.getElementById('productsChart');
+    if (!salesCanvas || !productsCanvas || typeof Chart === 'undefined') return;
+
+    const orderMonths = new Map();
+    appState.admin.orders.forEach(order => {
+        const date = new Date(order.orderDate);
+        if (Number.isNaN(date.getTime())) return;
+        const label = date.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
+        orderMonths.set(label, (orderMonths.get(label) || 0) + Number(order.totalPrice || 0));
+    });
+
+    const monthLabels = [...orderMonths.keys()];
+    const monthValues = [...orderMonths.values()];
+    const categoryMap = new Map();
+    appState.admin.products.forEach(product => {
+        const category = getCategoryFromName(product.name);
+        categoryMap.set(category, (categoryMap.get(category) || 0) + 1);
+    });
+
+    const categoryEntries = [...categoryMap.entries()].sort((a, b) => b[1] - a[1]).slice(0, 5);
+
+    appState.admin.salesChart?.destroy();
+    appState.admin.productsChart?.destroy();
+
+    appState.admin.salesChart = new Chart(salesCanvas.getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: monthLabels.length ? monthLabels : ['No Data'],
+            datasets: [{
+                label: 'Revenue',
+                data: monthValues.length ? monthValues : [0],
+                borderColor: '#c98b2e',
+                backgroundColor: 'rgba(201, 139, 46, 0.14)',
+                fill: true,
+                tension: 0.35,
+                borderWidth: 3,
+                pointRadius: 4,
+                pointBackgroundColor: '#ffffff',
+                pointBorderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: { display: false }
+            },
+            scales: {
+                y: {
+                    ticks: {
+                        callback: value => formatCurrency(value)
+                    },
+                    grid: {
+                        color: 'rgba(195, 207, 219, 0.4)'
+                    }
+                },
+                x: {
+                    grid: { display: false }
+                }
+            }
+        }
+    });
+
+    appState.admin.productsChart = new Chart(productsCanvas.getContext('2d'), {
+        type: 'doughnut',
+        data: {
+            labels: categoryEntries.length ? categoryEntries.map(entry => entry[0]) : ['No Data'],
+            datasets: [{
+                data: categoryEntries.length ? categoryEntries.map(entry => entry[1]) : [1],
+                backgroundColor: ['#c98b2e', '#2563eb', '#15803d', '#b45309', '#7c3aed'],
+                borderWidth: 0
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: false,
+            plugins: {
+                legend: {
+                    position: 'bottom'
+                }
+            }
+        }
+    });
+}
+
+function openOrderModal(orderId) {
+    const order = appState.admin.orders.find(item => Number(item.id) === Number(orderId));
+    if (!order) return;
+
+    document.getElementById('order-id-display').textContent = order.id;
+    document.getElementById('order-details-content').innerHTML = `
+        <div class="order-detail-card">
+            <h4>Customer Information</h4>
+            <p><strong>Name:</strong> ${escapeHtml(order.customerName)}</p>
+            <p><strong>Phone:</strong> ${escapeHtml(order.phone)}</p>
+            <p><strong>Address:</strong> ${escapeHtml(order.address)}</p>
+        </div>
+        <div class="order-detail-card">
+            <h4>Order Summary</h4>
+            <p><strong>Products:</strong> ${escapeHtml(order.productDetails)}</p>
+            <p><strong>Total:</strong> ${formatCurrency(order.totalPrice)}</p>
+            <p><strong>Status:</strong> <span class="status-badge status-${String(order.status || '').toLowerCase()}">${escapeHtml(order.status)}</span></p>
+            <p><strong>Date:</strong> ${new Date(order.orderDate).toLocaleString('en-IN')}</p>
+        </div>
+    `;
+
+    const completeBtn = document.getElementById('btn-complete-order');
+    completeBtn.style.display = order.status === 'Completed' ? 'none' : 'inline-flex';
+    completeBtn.onclick = () => updateOrderStatus(order.id, 'Completed');
+
+    const deleteBtn = document.getElementById('btn-delete-order');
+    deleteBtn.onclick = () => deleteOrder(order.id, true);
+
+    openModal('order-modal');
+    iconRefresh();
 }
 
 async function updateOrderStatus(id, status) {
+    const confirmed = await confirmAction({
+        title: 'Mark order as completed?',
+        description: 'This updates the order status and refreshes the dashboard.',
+        confirmLabel: 'Mark completed',
+        tone: 'primary'
+    });
+    if (!confirmed) return;
+
+    const button = document.getElementById('btn-complete-order');
+    setLoadingButton(button, true, 'Updating...');
+
     try {
         const response = await fetch(`/admin/api/orders/${id}/status`, {
             method: 'PUT',
             headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ status: status })
+            body: JSON.stringify({ status })
         });
-        if (response.ok) {
-            alert('Order status updated successfully!');
-            closeModal('order-modal');
-            loadOrders();
-            loadDashboardStats();
-        }
+
+        if (!response.ok) throw new Error('Status update failed');
+
+        closeModal('order-modal');
+        await loadOrders();
+        await loadDashboardStats();
+        showToast('Order status updated successfully.', 'success');
     } catch (error) {
-        console.error('Error updating order status:', error);
+        console.error(error);
+        showToast('Failed to update order status.', 'error');
+    } finally {
+        setLoadingButton(button, false);
     }
 }
 
-async function deleteOrder(id) {
-    if (!confirm('Are you sure you want to delete this order?')) return;
+async function deleteOrder(id, closeDetails = false) {
+    const confirmed = await confirmAction({
+        title: 'Delete order?',
+        description: 'This order record will be permanently removed.',
+        confirmLabel: 'Delete order'
+    });
+    if (!confirmed) return;
+
     try {
         const response = await fetch(`/admin/api/orders/${id}`, { method: 'DELETE' });
-        if (response.ok) {
-            alert('Order deleted successfully!');
-            loadOrders();
-            loadDashboardStats();
-        }
+        if (!response.ok) throw new Error('Delete failed');
+
+        if (closeDetails) closeModal('order-modal');
+        await loadOrders();
+        await loadDashboardStats();
+        showToast('Order deleted successfully.', 'success');
     } catch (error) {
-        console.error('Error deleting order:', error);
+        console.error(error);
+        showToast('Failed to delete order.', 'error');
     }
 }
 
 function exportOrders() {
-    // Basic CSV export logic
+    const orders = getFilteredOrders();
+    if (!orders.length) {
+        showToast('There are no orders to export.', 'error');
+        return;
+    }
+
     const rows = [
-        ["Order ID", "Customer", "Phone", "Total Price", "Status", "Date"]
+        ['Order ID', 'Customer', 'Phone', 'Product Details', 'Total Price', 'Status', 'Date']
     ];
-    
-    document.querySelectorAll('#admin-order-list tr').forEach(tr => {
-        const cols = tr.querySelectorAll('td');
-        const row = Array.from(cols).slice(0, 5).map(td => td.innerText.replace(/₹|,/g, '').trim());
-        rows.push(row);
+
+    orders.forEach(order => {
+        rows.push([
+            order.id,
+            order.customerName,
+            order.phone,
+            order.productDetails,
+            order.totalPrice,
+            order.status,
+            new Date(order.orderDate).toLocaleDateString('en-IN')
+        ]);
     });
 
-    let csvContent = "data:text/csv;charset=utf-8," + rows.map(e => e.join(",")).join("\n");
-    const encodedUri = encodeURI(csvContent);
-    const link = document.createElement("a");
-    link.setAttribute("href", encodedUri);
-    link.setAttribute("download", "sai_traders_orders.csv");
+    const csv = rows.map(row => row.map(value => `"${String(value).replace(/"/g, '""')}"`).join(',')).join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'sai_traders_orders.csv';
     document.body.appendChild(link);
     link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+    showToast('Orders exported successfully.', 'success');
 }
+
+window.filterCategory = filterCategory;
+window.handleSort = handleSort;
+window.addToCart = addToCart;
+window.updateQuantity = updateQuantity;
+window.removeFromCart = removeFromCart;
+window.hideCart = hideCart;
+window.checkoutWhatsApp = checkoutWhatsApp;
+window.buyNow = buyNow;
+window.openProductModal = openProductModal;
+window.deleteProduct = deleteProduct;
+window.openOrderModal = openOrderModal;
+window.deleteOrder = deleteOrder;
+window.closeModal = closeModal;
+
+bindModalControls();
+document.addEventListener('DOMContentLoaded', () => {
+    initStorefront();
+    initAdminDashboard();
+    iconRefresh();
+});
+
