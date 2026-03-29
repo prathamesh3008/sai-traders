@@ -321,6 +321,7 @@ h3,
     min-height: 72px;
     display: flex;
     align-items: center;
+    justify-content: space-between;
     gap: 20px;
 }
 
@@ -349,6 +350,8 @@ h3,
     display: flex;
     align-items: center;
     gap: 18px;
+    margin-left: auto;
+    flex-shrink: 0;
 }
 
 .nav-links {
@@ -387,6 +390,7 @@ h3,
 
 .cart-btn,
 .menu-toggle {
+    position: relative;
     width: 44px;
     height: 44px;
     display: inline-flex;
@@ -1702,6 +1706,10 @@ footer {
 }
 
 @media (max-width: 920px) {
+    .nav-content {
+        justify-content: space-between;
+    }
+
     .nav-links {
         display: none;
         position: absolute;
@@ -1721,6 +1729,10 @@ footer {
 
     .menu-toggle {
         display: inline-flex;
+    }
+
+    .nav-actions {
+        margin-left: 0;
     }
 
     .admin-sidebar {
