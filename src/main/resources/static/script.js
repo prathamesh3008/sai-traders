@@ -29,6 +29,21 @@ const appState = {
     }
 };
 
+const FALLBACK_IMAGE = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400">
+  <defs>
+    <linearGradient id="g" x1="0" x2="1" y1="0" y2="1">
+      <stop stop-color="#f8fafc"/>
+      <stop offset="1" stop-color="#e2e8f0"/>
+    </linearGradient>
+  </defs>
+  <rect width="400" height="400" rx="32" fill="url(#g)"/>
+  <circle cx="200" cy="156" r="52" fill="#c98b2e" opacity="0.18"/>
+  <text x="200" y="232" text-anchor="middle" font-family="Inter, Arial" font-size="26" fill="#475569">Sai Traders</text>
+  <text x="200" y="264" text-anchor="middle" font-family="Inter, Arial" font-size="16" fill="#64748b">Image unavailable</text>
+</svg>
+`)}`;
+
 function formatCurrency(value) {
     return currencyFormatter.format(Number(value) || 0);
 }
@@ -239,6 +254,10 @@ function getCategoryFromName(name) {
     return 'Other';
 }
 
+function getProductImage(imageUrl) {
+    return imageUrl && String(imageUrl).trim() ? String(imageUrl).trim() : FALLBACK_IMAGE;
+}
+
 function initStorefront() {
     const grid = document.getElementById('product-grid');
     if (!grid) return;
@@ -250,16 +269,49 @@ function initStorefront() {
 
 function bindStorefrontEvents() {
     document.getElementById('search-bar')?.addEventListener('input', debounce(event => handleSearch(event.target.value), 220));
+    document.getElementById('clear-search-btn')?.addEventListener('click', clearSearch);
     document.getElementById('cart-toggle')?.addEventListener('click', showCart);
     document.getElementById('cart-close')?.addEventListener('click', hideCart);
     document.getElementById('cart-overlay')?.addEventListener('click', hideCart);
     document.querySelector('.menu-toggle')?.addEventListener('click', toggleMenu);
+    document.getElementById('checkout-form')?.addEventListener('submit', submitCheckoutOrder);
+
+    ['checkout-name', 'checkout-phone', 'checkout-address'].forEach(id => {
+        document.getElementById(id)?.addEventListener('input', () => clearCheckoutError(id));
+    });
 
     window.addEventListener('scroll', () => {
         const nav = document.querySelector('.navbar');
         if (!nav) return;
         nav.classList.toggle('sticky', window.scrollY > 40);
     });
+}
+
+function updateSearchResultsBar(term, count) {
+    const bar = document.getElementById('search-results-bar');
+    const title = document.getElementById('search-results-title');
+    const copy = document.getElementById('search-results-copy');
+    const grid = document.getElementById('product-grid');
+    if (!bar || !title || !copy) return;
+
+    if (!term) {
+        bar.hidden = true;
+        grid?.classList.remove('is-filtered');
+        return;
+    }
+
+    bar.hidden = false;
+    grid?.classList.add('is-filtered');
+    title.textContent = `Search results for "${term}"`;
+    copy.textContent = `${count} product${count === 1 ? '' : 's'} found`;
+}
+
+function clearSearch() {
+    const input = document.getElementById('search-bar');
+    if (input) {
+        input.value = '';
+    }
+    handleSearch('');
 }
 
 function showSkeletons() {
@@ -326,7 +378,7 @@ function renderProducts(products) {
             <article class="product-card">
                 <div class="product-image-container">
                     ${badge}
-                    <img src="${escapeHtml(product.imageUrl)}" alt="${escapeHtml(product.name)}" class="product-image" loading="lazy">
+                    <img src="${escapeHtml(getProductImage(product.imageUrl))}" alt="${escapeHtml(product.name)}" class="product-image" loading="lazy" onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}'">
                 </div>
                 <div class="product-info">
                     <h3 class="product-name">${escapeHtml(product.name)}</h3>
@@ -378,6 +430,7 @@ async function handleSearch(query) {
 
     if (!term) {
         appState.store.filteredProducts = [...appState.store.allProducts];
+        updateSearchResultsBar('', appState.store.filteredProducts.length);
         renderProducts(appState.store.filteredProducts);
         return;
     }
@@ -390,6 +443,7 @@ async function handleSearch(query) {
         appState.store.filteredProducts = appState.store.allProducts.filter(product => product.name.toLowerCase().includes(term));
     }
 
+    updateSearchResultsBar(query.trim(), appState.store.filteredProducts.length);
     renderProducts(appState.store.filteredProducts);
 }
 function saveCart() {
@@ -453,7 +507,7 @@ function updateCartUI() {
             count += Number(item.quantity);
             return `
                 <div class="cart-item">
-                    <img src="${escapeHtml(item.imageUrl)}" alt="${escapeHtml(item.name)}" class="cart-item-img">
+                    <img src="${escapeHtml(getProductImage(item.imageUrl))}" alt="${escapeHtml(item.name)}" class="cart-item-img" onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}'">
                     <div class="cart-item-info">
                         <h4>${escapeHtml(item.name)}</h4>
                         <div class="cart-item-qty">
@@ -500,18 +554,77 @@ async function checkoutWhatsApp() {
         return;
     }
 
-    const customerName = window.prompt('Please enter your name:');
-    const phone = window.prompt('Please enter your phone number:');
-    const address = window.prompt('Please enter your delivery address:');
+    populateCheckoutSummary();
+    openModal('checkout-modal');
+}
 
-    if (!customerName || !phone || !address) {
-        showToast('All checkout details are required.', 'error');
+function clearCheckoutError(id) {
+    const input = document.getElementById(id);
+    const error = document.getElementById(`${id}-error`);
+    input?.closest('.form-group')?.classList.remove('is-invalid');
+    if (error) error.textContent = '';
+}
+
+function setCheckoutError(id, message) {
+    const input = document.getElementById(id);
+    const error = document.getElementById(`${id}-error`);
+    input?.closest('.form-group')?.classList.add('is-invalid');
+    if (error) error.textContent = message;
+}
+
+function populateCheckoutSummary() {
+    const totalQuantity = appState.store.cart.reduce((sum, item) => sum + Number(item.quantity), 0);
+    const totalPrice = appState.store.cart.reduce((sum, item) => sum + Number(item.price) * Number(item.quantity), 0);
+    document.getElementById('checkout-total-items').textContent = String(totalQuantity);
+    document.getElementById('checkout-total-price').textContent = formatCurrency(totalPrice);
+    document.getElementById('checkout-summary-list').innerHTML = appState.store.cart.map(item => `
+        <div class="checkout-summary-item">
+            <span>${escapeHtml(item.name)} x ${Number(item.quantity)}</span>
+            <strong>${formatCurrency(Number(item.price) * Number(item.quantity))}</strong>
+        </div>
+    `).join('');
+}
+
+function validateCheckoutForm() {
+    ['checkout-name', 'checkout-phone', 'checkout-address'].forEach(clearCheckoutError);
+
+    const customerName = document.getElementById('checkout-name').value.trim();
+    const phone = document.getElementById('checkout-phone').value.trim();
+    const address = document.getElementById('checkout-address').value.trim();
+    let valid = true;
+
+    if (!customerName) {
+        setCheckoutError('checkout-name', 'Full name is required.');
+        valid = false;
+    }
+
+    if (!/^[6-9]\d{9}$/.test(phone)) {
+        setCheckoutError('checkout-phone', 'Enter a valid 10-digit mobile number.');
+        valid = false;
+    }
+
+    if (address.length < 10) {
+        setCheckoutError('checkout-address', 'Delivery address must be detailed enough for delivery.');
+        valid = false;
+    }
+
+    return valid;
+}
+
+async function submitCheckoutOrder(event) {
+    event.preventDefault();
+    if (!validateCheckoutForm()) {
+        showToast('Please complete your order details.', 'error');
         return;
     }
 
+    const submitButton = document.getElementById('checkout-submit-btn');
+    const customerName = document.getElementById('checkout-name').value.trim();
+    const phone = document.getElementById('checkout-phone').value.trim();
+    const address = document.getElementById('checkout-address').value.trim();
+    const productDetails = appState.store.cart.map(item => `${item.name} (${item.quantity} kg)`).join(', ');
     const totalQuantity = appState.store.cart.reduce((sum, item) => sum + Number(item.quantity), 0);
     const totalPrice = appState.store.cart.reduce((sum, item) => sum + Number(item.price) * Number(item.quantity), 0);
-    const productDetails = appState.store.cart.map(item => `${item.name} (${item.quantity} kg)`).join(', ');
 
     const payload = {
         customerName,
@@ -524,6 +637,8 @@ async function checkoutWhatsApp() {
         status: 'Pending'
     };
 
+    setLoadingButton(submitButton, true, 'Sending...');
+
     try {
         const response = await fetch('/api/orders', {
             method: 'POST',
@@ -533,23 +648,32 @@ async function checkoutWhatsApp() {
 
         if (!response.ok) throw new Error('Order creation failed');
 
-        let message = `*Order from Sai Traders Website*\n\n`;
+        let message = `*New Order - Sai Traders*\n\n`;
         message += `*Customer:* ${customerName}\n`;
-        message += `*Phone:* ${phone}\n`;
-        message += `*Address:* ${address}\n\n`;
+        message += `*Mobile:* ${phone}\n`;
+        message += `*Address:* ${address}\n`;
+        message += `*Payment:* Cash on Delivery\n\n`;
+        message += `*Order Items*\n`;
         appState.store.cart.forEach(item => {
             message += `- *${item.name}*\n  Qty: ${item.quantity} kg | Price: ${formatCurrency(Number(item.price) * Number(item.quantity))}\n`;
         });
+        message += `\n*Total Quantity:* ${totalQuantity} kg`;
         message += `\n*Grand Total:* ${formatCurrency(totalPrice)}`;
+        message += `\n\nPlease confirm this order.`;
 
         appState.store.cart = [];
         saveCart();
         updateCartUI();
         hideCart();
+        document.getElementById('checkout-form').reset();
+        closeModal('checkout-modal');
+        showToast('Order sent to WhatsApp successfully.', 'success');
         window.open(`https://wa.me/919637324010?text=${encodeURIComponent(message)}`, '_blank');
     } catch (error) {
         console.error(error);
         showToast('Failed to place order. Please try again.', 'error');
+    } finally {
+        setLoadingButton(submitButton, false);
     }
 }
 
@@ -726,7 +850,7 @@ function renderAdminProducts() {
                 <tr>
                     <td>
                         <div class="table-product">
-                            <img src="${escapeHtml(product.imageUrl || '')}" alt="${escapeHtml(product.name)}">
+                            <img src="${escapeHtml(getProductImage(product.imageUrl))}" alt="${escapeHtml(product.name)}" onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}'">
                             <div>
                                 <strong>${escapeHtml(product.name)}</strong>
                                 <div class="table-summary">Category: ${escapeHtml(getCategoryFromName(product.name))}</div>

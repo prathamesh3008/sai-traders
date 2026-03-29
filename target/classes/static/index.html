@@ -1,26 +1,21 @@
-<!DOCTYPE html>
+﻿<!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Sai Traders | Premium Dry Fruits Wholesale</title>
-    <!-- SEO Meta Tags -->
     <meta name="description" content="Sai Traders - Premium dry fruits wholesaler in Hadapsar, Pune. Best quality cashews, almonds, and more.">
     <meta name="keywords" content="Dry fruits wholesale Hadapsar Pune, Best dry fruits supplier Pune, Sai Traders, Premium dry fruits">
-    <!-- Google Fonts -->
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
-    <!-- AOS Animation -->
     <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
-    <!-- Lucide Icons -->
     <script src="https://unpkg.com/lucide@latest"></script>
     <link rel="stylesheet" href="style.css">
 </head>
 <body>
-    <!-- Navbar -->
     <nav class="navbar">
         <div class="container nav-content">
             <a href="/" class="logo">SAI <span>TRADERS</span></a>
-            
+
             <div class="search-container">
                 <input type="text" class="search-input" id="search-bar" placeholder="Search for premium dry fruits...">
                 <i data-lucide="search" class="search-icon"></i>
@@ -32,7 +27,7 @@
                     <li><a href="#products">Shop</a></li>
                     <li><a href="/admin/login">Admin</a></li>
                 </ul>
-                <button class="cart-btn" id="cart-toggle" title="View Cart">
+                <button class="cart-btn" id="cart-toggle" title="View Cart" aria-label="View shopping cart">
                     <i data-lucide="shopping-cart"></i>
                     <span class="cart-count" id="cart-count">0</span>
                 </button>
@@ -43,7 +38,6 @@
         </div>
     </nav>
 
-    <!-- Hero Section -->
     <section id="home" class="hero">
         <div class="hero-content" data-aos="fade-up">
             <h1>The Gold Standard of <span>Dry Fruits</span></h1>
@@ -54,7 +48,6 @@
         </div>
     </section>
 
-    <!-- Trust Badges -->
     <div class="trust-badges container">
         <div class="badge" data-aos="fade-up">
             <i data-lucide="shield-check"></i>
@@ -64,7 +57,7 @@
         <div class="badge" data-aos="fade-up" data-aos-delay="100">
             <i data-lucide="truck"></i>
             <h4>Fast Delivery</h4>
-            <p>Pune & Surrounding</p>
+            <p>Pune &amp; Surrounding</p>
         </div>
         <div class="badge" data-aos="fade-up" data-aos-delay="200">
             <i data-lucide="zap"></i>
@@ -74,11 +67,10 @@
         <div class="badge" data-aos="fade-up" data-aos-delay="300">
             <i data-lucide="package"></i>
             <h4>Hygienic Packing</h4>
-            <p>Safe & Secure</p>
+            <p>Safe &amp; Secure</p>
         </div>
     </div>
 
-    <!-- Filters Section -->
     <section class="filters-section">
         <div class="container filters-content">
             <div class="category-filters">
@@ -99,54 +91,111 @@
         </div>
     </section>
 
-    <!-- Products Section -->
     <section id="products" class="products">
         <div class="container">
             <div class="section-header" data-aos="fade-up">
-                <h2 style="font-size: 2.5rem; margin-bottom: 10px;">Our Premium Collection</h2>
-                <p style="color: var(--text-light);">Select from our hand-picked range of quality dry fruits.</p>
+                <h2 class="section-title">Our Premium Collection</h2>
+                <p class="section-copy">Select from our hand-picked range of quality dry fruits.</p>
             </div>
-            <div id="product-grid" class="product-grid">
-                <!-- Skeleton Loader or Products will be loaded here via JS -->
+            <div id="search-results-bar" class="search-results-bar" hidden>
+                <div>
+                    <strong id="search-results-title">Showing results</strong>
+                    <p id="search-results-copy">0 products found</p>
+                </div>
+                <button type="button" class="btn btn-secondary" id="clear-search-btn">Clear Search</button>
             </div>
+            <div id="product-grid" class="product-grid"></div>
         </div>
     </section>
 
-    <!-- Cart Overlay & Sidebar -->
     <div class="cart-overlay" id="cart-overlay"></div>
     <div class="cart-sidebar" id="cart-sidebar">
         <div class="cart-header">
             <h3>Shopping Cart</h3>
-            <button id="cart-close" style="background:none; border:none; cursor:pointer;">
+            <button id="cart-close" class="icon-btn" aria-label="Close shopping cart">
                 <i data-lucide="x"></i>
             </button>
         </div>
-        <div class="cart-items" id="cart-items-container">
-            <!-- Cart items will be loaded here -->
-        </div>
+        <div class="cart-items" id="cart-items-container"></div>
         <div class="cart-footer">
             <div class="total-row">
                 <span>Subtotal:</span>
-                <span id="cart-total-price">₹0</span>
+                <span id="cart-total-price">&#8377;0</span>
             </div>
-            <p style="font-size: 0.8rem; color: var(--text-light); margin-bottom: 15px; text-align: center;">Taxes and shipping calculated at checkout.</p>
-            <button class="btn btn-buy" style="width: 100%; padding: 15px; font-size: 1rem;" onclick="checkoutWhatsApp()">
+            <p class="cart-note">Taxes and shipping calculated at checkout.</p>
+            <button class="btn btn-primary btn-block" type="button" onclick="checkoutWhatsApp()">
                 Complete Order via WhatsApp
             </button>
         </div>
     </div>
 
-    <!-- WhatsApp Floating Button -->
+    <div id="checkout-modal" class="modal" aria-hidden="true">
+        <div class="modal-dialog">
+            <div class="modal-content">
+                <button type="button" class="modal-close" data-close-modal="checkout-modal" aria-label="Close checkout form">
+                    <i data-lucide="x"></i>
+                </button>
+                <div class="modal-header">
+                    <div>
+                        <p class="eyebrow">Checkout</p>
+                        <h3>Confirm your WhatsApp order</h3>
+                    </div>
+                </div>
+
+                <form id="checkout-form" class="form-layout" novalidate>
+                    <div class="form-grid">
+                        <div class="form-group">
+                            <label for="checkout-name">Full Name</label>
+                            <input type="text" id="checkout-name" class="field-input" placeholder="Your full name">
+                            <p class="field-error" id="checkout-name-error"></p>
+                        </div>
+
+                        <div class="form-group">
+                            <label for="checkout-phone">Mobile Number</label>
+                            <input type="tel" id="checkout-phone" class="field-input" placeholder="10-digit mobile number" inputmode="numeric">
+                            <p class="field-error" id="checkout-phone-error"></p>
+                        </div>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="checkout-address">Delivery Address</label>
+                        <textarea id="checkout-address" class="field-input textarea-field" rows="4" placeholder="House no, street, area, city, pincode"></textarea>
+                        <p class="field-error" id="checkout-address-error"></p>
+                    </div>
+
+                    <div class="checkout-summary">
+                        <div class="checkout-summary-row">
+                            <span>Total items</span>
+                            <strong id="checkout-total-items">0</strong>
+                        </div>
+                        <div class="checkout-summary-row">
+                            <span>Order total</span>
+                            <strong id="checkout-total-price">&#8377;0</strong>
+                        </div>
+                        <div class="checkout-summary-list" id="checkout-summary-list"></div>
+                    </div>
+
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-secondary" data-close-modal="checkout-modal">Cancel</button>
+                        <button type="submit" class="btn btn-primary" id="checkout-submit-btn">
+                            <i data-lucide="message-circle-more"></i>
+                            <span>Send to WhatsApp</span>
+                        </button>
+                    </div>
+                </form>
+            </div>
+        </div>
+    </div>
+
     <a href="https://wa.me/919637324010" class="whatsapp-float" target="_blank" title="Chat with us">
         <i data-lucide="message-circle" style="width: 32px; height: 32px;"></i>
     </a>
 
-    <!-- Footer -->
     <footer>
         <div class="container footer-content">
             <div class="footer-section">
-                <a href="/" class="logo" style="color: var(--white); display: block; margin-bottom: 20px;">SAI <span>TRADERS</span></a>
-                <p style="color: #bbb; font-size: 0.9rem;">Your trusted partner for premium wholesale dry fruits in Pune. Quality you can taste, service you can trust.</p>
+                <a href="/" class="logo footer-logo">SAI <span>TRADERS</span></a>
+                <p class="footer-copy">Your trusted partner for premium wholesale dry fruits in Pune. Quality you can taste, service you can trust.</p>
                 <div class="social-links">
                     <a href="#"><i data-lucide="facebook"></i></a>
                     <a href="#"><i data-lucide="instagram"></i></a>
@@ -173,13 +222,13 @@
             </div>
             <div class="footer-section">
                 <h4>Contact Info</h4>
-                <ul class="footer-links">
-                    <li style="color: #bbb;"><i data-lucide="map-pin" style="width:16px; margin-right:8px; vertical-align:middle;"></i> D303 Green City, Hadapsar, Pune</li>
-                    <li style="color: #bbb;"><i data-lucide="phone" style="width:16px; margin-right:8px; vertical-align:middle;"></i> +91 9637324010</li>
-                    <li style="color: #bbb;"><i data-lucide="mail" style="width:16px; margin-right:8px; vertical-align:middle;"></i> sales@saitraders.com</li>
+                <ul class="footer-links footer-contact-list">
+                    <li><i data-lucide="map-pin"></i> D303 Green City, Hadapsar, Pune</li>
+                    <li><i data-lucide="phone"></i> +91 9637324010</li>
+                    <li><i data-lucide="mail"></i> sales@saitraders.com</li>
                 </ul>
-                <div style="margin-top: 20px; border-radius: 12px; overflow: hidden; box-shadow: var(--shadow-sm);">
-                    <iframe src="https://www.google.com/maps?q=Hadapsar,Pune&output=embed" width="100%" height="200" style="border:0;" allowfullscreen="" loading="lazy"></iframe>
+                <div class="footer-map">
+                    <iframe src="https://www.google.com/maps?q=Hadapsar,Pune&output=embed" width="100%" height="200" style="border:0;" allowfullscreen loading="lazy"></iframe>
                 </div>
             </div>
         </div>
@@ -188,7 +237,6 @@
         </div>
     </footer>
 
-    <!-- Scripts -->
     <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
     <script src="script.js"></script>
     <script>
