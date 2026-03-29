@@ -27,6 +27,10 @@
                     <li><a href="#products">Shop</a></li>
                     <li><a href="/admin/login">Admin</a></li>
                 </ul>
+                <button class="theme-toggle" id="theme-toggle" type="button" aria-label="Change website color theme" title="Change website color theme">
+                    <i data-lucide="palette"></i>
+                    <span id="theme-toggle-label">Green Theme</span>
+                </button>
                 <button class="cart-btn" id="cart-toggle" title="View Cart" aria-label="View shopping cart">
                     <i data-lucide="shopping-cart"></i>
                     <span class="cart-count" id="cart-count">0</span>
@@ -165,8 +169,12 @@
 
                     <div class="checkout-summary">
                         <div class="checkout-summary-row">
-                            <span>Total items</span>
-                            <strong id="checkout-total-items">0</strong>
+                            <span>Total packs</span>
+                            <strong id="checkout-total-items">0 packs</strong>
+                        </div>
+                        <div class="checkout-summary-row">
+                            <span>Total weight</span>
+                            <strong id="checkout-total-weight">0 kg</strong>
                         </div>
                         <div class="checkout-summary-row">
                             <span>Order total</span>
@@ -191,49 +199,98 @@
         <i data-lucide="message-circle" style="width: 32px; height: 32px;"></i>
     </a>
 
-    <footer>
-        <div class="container footer-content">
-            <div class="footer-section">
-                <a href="/" class="logo footer-logo">SAI <span>TRADERS</span></a>
-                <p class="footer-copy">Your trusted partner for premium wholesale dry fruits in Pune. Quality you can taste, service you can trust.</p>
-                <div class="social-links">
-                    <a href="#"><i data-lucide="facebook"></i></a>
-                    <a href="#"><i data-lucide="instagram"></i></a>
-                    <a href="#"><i data-lucide="twitter"></i></a>
+    <footer class="site-footer">
+        <div class="container footer-shell">
+            <div class="footer-hero">
+                <div class="footer-brand-block">
+                    <p class="footer-eyebrow">Premium Dry Fruits Wholesale</p>
+                    <a href="/" class="logo footer-logo">SAI <span>TRADERS</span></a>
+                    <p class="footer-copy">Fresh sourcing, hygienic packing, and dependable delivery for retailers, homes, and bulk buyers across Pune.</p>
+                    <div class="footer-cta-row">
+                        <a href="#products" class="btn btn-primary footer-cta">Explore Products</a>
+                        <a href="https://wa.me/919637324010" class="btn btn-secondary footer-cta" target="_blank" rel="noreferrer">WhatsApp Us</a>
+                    </div>
+                </div>
+                <div class="footer-highlight-card">
+                    <div class="footer-highlight-head">
+                        <i data-lucide="sparkles"></i>
+                        <span>Why customers choose Sai Traders</span>
+                    </div>
+                    <div class="footer-metrics">
+                        <div class="footer-metric">
+                            <strong>Same day</strong>
+                            <span>Pune-area response for fast enquiries</span>
+                        </div>
+                        <div class="footer-metric">
+                            <strong>Clean sourcing</strong>
+                            <span>Reliable quality checks and hygienic handling</span>
+                        </div>
+                        <div class="footer-metric">
+                            <strong>Bulk friendly</strong>
+                            <span>Quick WhatsApp ordering for wholesale demand</span>
+                        </div>
+                    </div>
                 </div>
             </div>
-            <div class="footer-section">
-                <h4>Shop Categories</h4>
-                <ul class="footer-links">
-                    <li><a href="#" onclick="filterCategory('Cashew', this)">Cashews</a></li>
-                    <li><a href="#" onclick="filterCategory('Almond', this)">Almonds</a></li>
-                    <li><a href="#" onclick="filterCategory('Pistachio', this)">Pistachios</a></li>
-                    <li><a href="#" onclick="filterCategory('Raisin', this)">Raisins</a></li>
-                </ul>
-            </div>
-            <div class="footer-section">
-                <h4>Customer Support</h4>
-                <ul class="footer-links">
-                    <li><a href="#home">About Us</a></li>
-                    <li><a href="#products">Products</a></li>
-                    <li><a href="/admin/login">Admin Login</a></li>
-                    <li><a href="#">Privacy Policy</a></li>
-                </ul>
-            </div>
-            <div class="footer-section">
-                <h4>Contact Info</h4>
-                <ul class="footer-links footer-contact-list">
-                    <li><i data-lucide="map-pin"></i> D303 Green City, Hadapsar, Pune</li>
-                    <li><i data-lucide="phone"></i> +91 9637324010</li>
-                    <li><i data-lucide="mail"></i> sales@saitraders.com</li>
-                </ul>
-                <div class="footer-map">
-                    <iframe src="https://www.google.com/maps?q=Hadapsar,Pune&output=embed" width="100%" height="200" style="border:0;" allowfullscreen loading="lazy"></iframe>
+
+            <div class="footer-content">
+                <div class="footer-section footer-section-links">
+                    <h4>Shop Categories</h4>
+                    <ul class="footer-links">
+                        <li><a href="#" onclick="filterCategory('Cashew', this)">Cashews</a></li>
+                        <li><a href="#" onclick="filterCategory('Almond', this)">Almonds</a></li>
+                        <li><a href="#" onclick="filterCategory('Pistachio', this)">Pistachios</a></li>
+                        <li><a href="#" onclick="filterCategory('Raisin', this)">Raisins</a></li>
+                        <li><a href="#" onclick="filterCategory('Date', this)">Dates</a></li>
+                    </ul>
+                </div>
+
+                <div class="footer-section footer-section-links">
+                    <h4>Quick Links</h4>
+                    <ul class="footer-links">
+                        <li><a href="#home">About Us</a></li>
+                        <li><a href="#products">Products</a></li>
+                        <li><a href="/admin/login">Admin Login</a></li>
+                        <li><a href="#">Privacy Policy</a></li>
+                        <li><a href="https://wa.me/919637324010" target="_blank" rel="noreferrer">Bulk Orders</a></li>
+                    </ul>
+                </div>
+
+                <div class="footer-section footer-section-contact">
+                    <h4>Contact Info</h4>
+                    <div class="footer-contact-cards">
+                        <a class="footer-contact-card" href="https://maps.google.com/?q=Hadapsar,Pune" target="_blank" rel="noreferrer">
+                            <i data-lucide="map-pin"></i>
+                            <span>D303 Green City, Hadapsar, Pune</span>
+                        </a>
+                        <a class="footer-contact-card" href="tel:+919637324010">
+                            <i data-lucide="phone"></i>
+                            <span>+91 9637324010</span>
+                        </a>
+                        <a class="footer-contact-card" href="mailto:sales@saitraders.com">
+                            <i data-lucide="mail"></i>
+                            <span>sales@saitraders.com</span>
+                        </a>
+                    </div>
+                    <div class="social-links">
+                        <a href="#" aria-label="Facebook"><i data-lucide="facebook"></i></a>
+                        <a href="#" aria-label="Instagram"><i data-lucide="instagram"></i></a>
+                        <a href="#" aria-label="Twitter"><i data-lucide="twitter"></i></a>
+                    </div>
+                </div>
+
+                <div class="footer-section footer-section-map">
+                    <h4>Visit Our Location</h4>
+                    <div class="footer-map">
+                        <iframe src="https://www.google.com/maps?q=Hadapsar,Pune&output=embed" width="100%" height="220" style="border:0;" allowfullscreen loading="lazy"></iframe>
+                    </div>
                 </div>
             </div>
-        </div>
-        <div class="container footer-bottom">
-            <p>&copy; 2026 Sai Traders. All rights reserved. Designed for Premium Experience.</p>
+
+            <div class="footer-bottom">
+                <p>&copy; 2026 Sai Traders. All rights reserved.</p>
+                <p>Fresh sourcing. Clean packing. Reliable wholesale service.</p>
+            </div>
         </div>
     </footer>
 

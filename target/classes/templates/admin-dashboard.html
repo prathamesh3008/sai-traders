@@ -82,11 +82,11 @@
                         <p class="muted-copy">The dashboard surfaces stock pressure, order activity, and revenue so routine admin work feels fast and predictable.</p>
                     </div>
                     <div class="overview-actions">
-                        <button type="button" class="btn btn-primary" data-jump-section="products">
+                        <button type="button" class="btn btn-primary overview-action-btn" data-jump-section="products">
                             <i data-lucide="plus"></i>
                             <span>Add Product</span>
                         </button>
-                        <button type="button" class="btn btn-secondary" data-jump-section="orders">
+                        <button type="button" class="btn btn-secondary overview-action-btn" data-jump-section="orders">
                             <i data-lucide="clipboard-list"></i>
                             <span>Review Orders</span>
                         </button>
@@ -183,7 +183,7 @@
                             <h2>Inventory Management</h2>
                             <p class="panel-subtitle">Manage pricing, stock, and product presentation without touching backend logic.</p>
                         </div>
-                        <div class="toolbar">
+                        <div class="toolbar products-toolbar">
                             <div class="input-with-icon">
                                 <span class="input-icon" aria-hidden="true"><i data-lucide="search"></i></span>
                                 <input type="search" id="product-search" class="field-input" placeholder="Search products by name" aria-label="Search products by name">
@@ -225,7 +225,7 @@
                             <h2>Recent Orders</h2>
                             <p class="panel-subtitle">Search, inspect, and export orders with clearer status visibility.</p>
                         </div>
-                        <div class="toolbar">
+                        <div class="toolbar orders-toolbar">
                             <div class="input-with-icon">
                                 <span class="input-icon" aria-hidden="true"><i data-lucide="search"></i></span>
                                 <input type="search" id="order-search" class="field-input" placeholder="Search customer, phone, or product" aria-label="Search customer, phone, or product">

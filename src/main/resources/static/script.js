@@ -5,11 +5,38 @@ const currencyFormatter = new Intl.NumberFormat('en-IN', {
     maximumFractionDigits: 0
 });
 
+const WEIGHT_OPTIONS = [
+    { id: '250g', label: '250 gm', multiplier: 0.25 },
+    { id: '500g', label: '500 gm', multiplier: 0.5 },
+    { id: '750g', label: '750 gm', multiplier: 0.75 },
+    { id: '1kg', label: '1 kg', multiplier: 1 },
+    { id: '1_5kg', label: '1.5 kg', multiplier: 1.5 },
+    { id: '2kg', label: '2 kg', multiplier: 2 },
+    { id: 'bulk', label: 'Bulk Order (> 2 kg)', multiplier: null, isBulk: true }
+];
+
+const THEME_OPTIONS = [
+    { id: 'green', label: 'Green Theme' },
+    { id: 'blue', label: 'Blue Theme' },
+    { id: 'earth', label: 'Earth Theme' },
+    { id: 'teal', label: 'Teal Theme' },
+    { id: 'mint', label: 'Mint Theme' },
+    { id: 'ocean', label: 'Ocean Theme' },
+    { id: 'violet', label: 'Violet Theme' },
+    { id: 'rose', label: 'Rose Theme' },
+    { id: 'sunset', label: 'Sunset Theme' },
+    { id: 'berry', label: 'Berry Theme' },
+    { id: 'slate', label: 'Slate Theme' },
+    { id: 'terracotta', label: 'Terracotta Theme' },
+    { id: 'forest', label: 'Forest Theme' },
+    { id: 'charcoal', label: 'Charcoal Theme' }
+];
+
 const appState = {
     store: {
         allProducts: [],
         filteredProducts: [],
-        cart: JSON.parse(localStorage.getItem('sai_traders_cart') || '[]'),
+        cart: normalizeCartItems(JSON.parse(localStorage.getItem('sai_traders_cart') || '[]')),
         currentCategory: 'all'
     },
     admin: {
@@ -38,14 +65,91 @@ const FALLBACK_IMAGE = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(`
     </linearGradient>
   </defs>
   <rect width="400" height="400" rx="32" fill="url(#g)"/>
-  <circle cx="200" cy="156" r="52" fill="#c98b2e" opacity="0.18"/>
-  <text x="200" y="232" text-anchor="middle" font-family="Inter, Arial" font-size="26" fill="#475569">Sai Traders</text>
-  <text x="200" y="264" text-anchor="middle" font-family="Inter, Arial" font-size="16" fill="#64748b">Image unavailable</text>
+  <circle cx="200" cy="156" r="52" fill="#2f855a" opacity="0.18"/>
+  <text x="200" y="232" text-anchor="middle" font-family="Inter, Arial" font-size="26" fill="#335a4a">Sai Traders</text>
+  <text x="200" y="264" text-anchor="middle" font-family="Inter, Arial" font-size="16" fill="#5b7267">Image unavailable</text>
 </svg>
 `)}`;
 
 function formatCurrency(value) {
     return currencyFormatter.format(Number(value) || 0);
+}
+
+function applyTheme(themeId = 'green') {
+    const root = document.documentElement;
+    const activeTheme = THEME_OPTIONS.find(theme => theme.id === themeId)?.id || 'green';
+
+    if (activeTheme === 'green') {
+        root.removeAttribute('data-theme');
+    } else {
+        root.setAttribute('data-theme', activeTheme);
+    }
+
+    localStorage.setItem('sai_traders_theme', activeTheme);
+    updateThemeToggleLabel(activeTheme);
+}
+
+function getSavedTheme() {
+    return localStorage.getItem('sai_traders_theme') || 'green';
+}
+
+function updateThemeToggleLabel(themeId) {
+    const label = document.getElementById('theme-toggle-label');
+    const theme = THEME_OPTIONS.find(option => option.id === themeId) || THEME_OPTIONS[0];
+    if (label) {
+        label.textContent = theme.label;
+    }
+
+    const toggle = document.getElementById('theme-toggle');
+    if (toggle) {
+        toggle.setAttribute('title', `Current: ${theme.label}. Click to change website colors.`);
+    }
+}
+
+function cycleTheme() {
+    const currentTheme = getSavedTheme();
+    const currentIndex = THEME_OPTIONS.findIndex(theme => theme.id === currentTheme);
+    const nextTheme = THEME_OPTIONS[(currentIndex + 1) % THEME_OPTIONS.length];
+    applyTheme(nextTheme.id);
+    showToast(`${nextTheme.label} applied.`, 'success');
+}
+
+function getWeightOptionById(weightId = '1kg') {
+    return WEIGHT_OPTIONS.find(option => option.id === weightId) || WEIGHT_OPTIONS.find(option => option.id === '1kg');
+}
+
+function formatWeight(weightKg) {
+    const value = Number(weightKg) || 0;
+    if (value > 0 && value < 1) {
+        return `${Math.round(value * 1000)} gm`;
+    }
+
+    return Number.isInteger(value) ? `${value} kg` : `${value.toFixed(2).replace(/\.00$/, '').replace(/0$/, '')} kg`;
+}
+
+function getPackPrice(productPrice, weightId) {
+    const option = getWeightOptionById(weightId);
+    return option?.isBulk ? Number(productPrice) : Number(productPrice) * Number(option.multiplier || 1);
+}
+
+function makeCartItemKey(productId, weightId) {
+    return `${Number(productId)}-${weightId}`;
+}
+
+function normalizeCartItems(cartItems) {
+    return (Array.isArray(cartItems) ? cartItems : []).map(item => {
+        const option = getWeightOptionById(item.weightId || '1kg');
+        const unitPrice = item.unitPrice != null ? Number(item.unitPrice) : getPackPrice(item.price, option.id);
+        return {
+            ...item,
+            cartKey: item.cartKey || makeCartItemKey(item.id, option.id),
+            quantity: Math.max(1, Number(item.quantity) || 1),
+            weightId: option.id,
+            weightLabel: item.weightLabel || option.label,
+            weightKg: Number(item.weightKg ?? option.multiplier ?? 1),
+            unitPrice
+        };
+    });
 }
 
 function escapeHtml(value) {
@@ -268,6 +372,7 @@ function initStorefront() {
 }
 
 function bindStorefrontEvents() {
+    document.getElementById('theme-toggle')?.addEventListener('click', cycleTheme);
     document.getElementById('search-bar')?.addEventListener('input', debounce(event => handleSearch(event.target.value), 220));
     document.getElementById('clear-search-btn')?.addEventListener('click', clearSearch);
     document.getElementById('cart-toggle')?.addEventListener('click', showCart);
@@ -374,6 +479,8 @@ function renderProducts(products) {
         else if (Number(product.stock) === 0) badge = '<span class="badge-label badge-stock">Out of Stock</span>';
         else if (Number(product.stock) < 30) badge = '<span class="badge-label badge-limited">Limited Stock</span>';
 
+        const defaultWeight = getWeightOptionById('1kg');
+
         return `
             <article class="product-card">
                 <div class="product-image-container">
@@ -386,7 +493,13 @@ function renderProducts(products) {
                         ${Array.from({ length: 5 }).map((_, index) => `<i data-lucide="star" style="width:14px;fill:${index < 4 ? '#f59e0b' : 'none'}"></i>`).join('')}
                         <span style="margin-left:6px;color:var(--text-light);font-size:0.82rem;">(4.9)</span>
                     </div>
-                    <p class="product-price">${formatCurrency(product.price)} <span>/ kg</span></p>
+                    <p class="product-price" id="product-price-${Number(product.id)}">${formatCurrency(getPackPrice(product.price, defaultWeight.id))} <span>${defaultWeight.label}</span></p>
+                    <div class="product-pack-controls">
+                        <label for="weight-option-${Number(product.id)}" class="product-pack-label">Select quantity</label>
+                        <select id="weight-option-${Number(product.id)}" class="field-input weight-select" onchange="updateProductWeight(${Number(product.id)})">
+                            ${WEIGHT_OPTIONS.map(option => `<option value="${option.id}" ${option.id === defaultWeight.id ? 'selected' : ''}>${option.label}</option>`).join('')}
+                        </select>
+                    </div>
                 </div>
                 <div class="card-actions">
                     <button type="button" onclick="addToCart(${Number(product.id)})" class="btn-cart" ${Number(product.stock) <= 0 ? 'disabled' : ''}>Add to Cart</button>
@@ -450,26 +563,74 @@ function saveCart() {
     localStorage.setItem('sai_traders_cart', JSON.stringify(appState.store.cart));
 }
 
-function addToCart(productId) {
+function getSelectedWeightSelection(productId) {
     const product = appState.store.allProducts.find(item => Number(item.id) === Number(productId));
-    if (!product) return;
+    if (!product) return null;
 
-    const existing = appState.store.cart.find(item => Number(item.id) === Number(productId));
-    if (existing) existing.quantity += 1;
-    else appState.store.cart.push({ ...product, quantity: 1 });
+    const selectedId = document.getElementById(`weight-option-${Number(productId)}`)?.value || '1kg';
+    const option = getWeightOptionById(selectedId);
+
+    return {
+        product,
+        option,
+        unitPrice: getPackPrice(product.price, option.id)
+    };
+}
+
+function updateProductWeight(productId) {
+    const selection = getSelectedWeightSelection(productId);
+    if (!selection) return;
+
+    const priceNode = document.getElementById(`product-price-${Number(productId)}`);
+    if (!priceNode) return;
+
+    if (selection.option.isBulk) {
+        priceNode.innerHTML = `Bulk order <span>Contact on WhatsApp</span>`;
+        return;
+    }
+
+    priceNode.innerHTML = `${formatCurrency(selection.unitPrice)} <span>${selection.option.label}</span>`;
+}
+
+function addToCart(productId) {
+    const selection = getSelectedWeightSelection(productId);
+    if (!selection) return;
+
+    if (selection.option.isBulk) {
+        const message = `*Bulk Order Request - Sai Traders*\n\nI want to place a bulk order for:\n- *${selection.product.name}*\nRequested quantity: *More than 2 kg*\n\nPlease share wholesale pricing and availability.`;
+        window.open(`https://wa.me/919637324010?text=${encodeURIComponent(message)}`, '_blank');
+        return;
+    }
+
+    const cartKey = makeCartItemKey(selection.product.id, selection.option.id);
+    const existing = appState.store.cart.find(item => item.cartKey === cartKey);
+
+    if (existing) {
+        existing.quantity += 1;
+    } else {
+        appState.store.cart.push({
+            ...selection.product,
+            cartKey,
+            quantity: 1,
+            weightId: selection.option.id,
+            weightLabel: selection.option.label,
+            weightKg: selection.option.multiplier,
+            unitPrice: selection.unitPrice
+        });
+    }
 
     saveCart();
     updateCartUI();
     showCart();
 }
 
-function updateQuantity(productId, delta) {
-    const item = appState.store.cart.find(product => Number(product.id) === Number(productId));
+function updateQuantity(cartKey, delta) {
+    const item = appState.store.cart.find(product => product.cartKey === cartKey);
     if (!item) return;
 
     item.quantity += delta;
     if (item.quantity <= 0) {
-        removeFromCart(productId);
+        removeFromCart(cartKey);
         return;
     }
 
@@ -477,8 +638,8 @@ function updateQuantity(productId, delta) {
     updateCartUI();
 }
 
-function removeFromCart(productId) {
-    appState.store.cart = appState.store.cart.filter(item => Number(item.id) !== Number(productId));
+function removeFromCart(cartKey) {
+    appState.store.cart = appState.store.cart.filter(item => item.cartKey !== cartKey);
     saveCart();
     updateCartUI();
 }
@@ -503,21 +664,22 @@ function updateCartUI() {
         `;
     } else {
         cartContainer.innerHTML = appState.store.cart.map(item => {
-            total += Number(item.price) * Number(item.quantity);
+            total += Number(item.unitPrice) * Number(item.quantity);
             count += Number(item.quantity);
             return `
                 <div class="cart-item">
                     <img src="${escapeHtml(getProductImage(item.imageUrl))}" alt="${escapeHtml(item.name)}" class="cart-item-img" onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}'">
                     <div class="cart-item-info">
                         <h4>${escapeHtml(item.name)}</h4>
+                        <p class="cart-item-meta">${escapeHtml(item.weightLabel)} per pack</p>
                         <div class="cart-item-qty">
-                            <button type="button" class="qty-btn" onclick="updateQuantity(${Number(item.id)}, -1)">-</button>
+                            <button type="button" class="qty-btn" onclick="updateQuantity('${item.cartKey}', -1)">-</button>
                             <span>${Number(item.quantity)}</span>
-                            <button type="button" class="qty-btn" onclick="updateQuantity(${Number(item.id)}, 1)">+</button>
-                            <span class="cart-item-price" style="margin-left:auto;">${formatCurrency(Number(item.price) * Number(item.quantity))}</span>
+                            <button type="button" class="qty-btn" onclick="updateQuantity('${item.cartKey}', 1)">+</button>
+                            <span class="cart-item-price" style="margin-left:auto;">${formatCurrency(Number(item.unitPrice) * Number(item.quantity))}</span>
                         </div>
                     </div>
-                    <button type="button" onclick="removeFromCart(${Number(item.id)})" class="icon-btn" aria-label="Remove item">
+                    <button type="button" onclick="removeFromCart('${item.cartKey}')" class="icon-btn" aria-label="Remove item">
                         <i data-lucide="trash-2"></i>
                     </button>
                 </div>
@@ -573,14 +735,16 @@ function setCheckoutError(id, message) {
 }
 
 function populateCheckoutSummary() {
-    const totalQuantity = appState.store.cart.reduce((sum, item) => sum + Number(item.quantity), 0);
-    const totalPrice = appState.store.cart.reduce((sum, item) => sum + Number(item.price) * Number(item.quantity), 0);
-    document.getElementById('checkout-total-items').textContent = String(totalQuantity);
+    const totalPacks = appState.store.cart.reduce((sum, item) => sum + Number(item.quantity), 0);
+    const totalWeightKg = appState.store.cart.reduce((sum, item) => sum + (Number(item.weightKg) * Number(item.quantity)), 0);
+    const totalPrice = appState.store.cart.reduce((sum, item) => sum + Number(item.unitPrice) * Number(item.quantity), 0);
+    document.getElementById('checkout-total-items').textContent = `${totalPacks} packs`;
+    document.getElementById('checkout-total-weight').textContent = formatWeight(totalWeightKg);
     document.getElementById('checkout-total-price').textContent = formatCurrency(totalPrice);
     document.getElementById('checkout-summary-list').innerHTML = appState.store.cart.map(item => `
         <div class="checkout-summary-item">
-            <span>${escapeHtml(item.name)} x ${Number(item.quantity)}</span>
-            <strong>${formatCurrency(Number(item.price) * Number(item.quantity))}</strong>
+            <span>${escapeHtml(item.name)} x ${Number(item.quantity)} (${escapeHtml(item.weightLabel)})</span>
+            <strong>${formatCurrency(Number(item.unitPrice) * Number(item.quantity))}</strong>
         </div>
     `).join('');
 }
@@ -622,16 +786,17 @@ async function submitCheckoutOrder(event) {
     const customerName = document.getElementById('checkout-name').value.trim();
     const phone = document.getElementById('checkout-phone').value.trim();
     const address = document.getElementById('checkout-address').value.trim();
-    const productDetails = appState.store.cart.map(item => `${item.name} (${item.quantity} kg)`).join(', ');
-    const totalQuantity = appState.store.cart.reduce((sum, item) => sum + Number(item.quantity), 0);
-    const totalPrice = appState.store.cart.reduce((sum, item) => sum + Number(item.price) * Number(item.quantity), 0);
+    const productDetails = appState.store.cart.map(item => `${item.name} (${item.quantity} x ${item.weightLabel})`).join(', ');
+    const totalPacks = appState.store.cart.reduce((sum, item) => sum + Number(item.quantity), 0);
+    const totalWeightKg = appState.store.cart.reduce((sum, item) => sum + (Number(item.weightKg) * Number(item.quantity)), 0);
+    const totalPrice = appState.store.cart.reduce((sum, item) => sum + Number(item.unitPrice) * Number(item.quantity), 0);
 
     const payload = {
         customerName,
         phone,
         address,
         productDetails,
-        totalQuantity,
+        totalQuantity: Number(totalWeightKg.toFixed(2)),
         totalPrice,
         paymentMethod: 'Cash on Delivery',
         status: 'Pending'
@@ -655,9 +820,10 @@ async function submitCheckoutOrder(event) {
         message += `*Payment:* Cash on Delivery\n\n`;
         message += `*Order Items*\n`;
         appState.store.cart.forEach(item => {
-            message += `- *${item.name}*\n  Qty: ${item.quantity} kg | Price: ${formatCurrency(Number(item.price) * Number(item.quantity))}\n`;
+            message += `- *${item.name}*\n  Pack: ${item.weightLabel}\n  Packs: ${item.quantity}\n  Total Weight: ${formatWeight(Number(item.weightKg) * Number(item.quantity))}\n  Price: ${formatCurrency(Number(item.unitPrice) * Number(item.quantity))}\n`;
         });
-        message += `\n*Total Quantity:* ${totalQuantity} kg`;
+        message += `\n*Total Packs:* ${totalPacks}`;
+        message += `\n*Total Weight:* ${formatWeight(totalWeightKg)}`;
         message += `\n*Grand Total:* ${formatCurrency(totalPrice)}`;
         message += `\n\nPlease confirm this order.`;
 
@@ -678,10 +844,12 @@ async function submitCheckoutOrder(event) {
 }
 
 function buyNow(productId) {
-    const product = appState.store.allProducts.find(item => Number(item.id) === Number(productId));
-    if (!product) return;
+    const selection = getSelectedWeightSelection(productId);
+    if (!selection) return;
 
-    const message = `*Quick Order: Sai Traders*\n\nI want to buy:\n- *${product.name}*\nQty: 1 kg\nPrice: ${formatCurrency(product.price)}\n\nPlease confirm availability.`;
+    const message = selection.option.isBulk
+        ? `*Bulk Order Request - Sai Traders*\n\nI want a bulk order for:\n- *${selection.product.name}*\nRequested quantity: *More than 2 kg*\n\nPlease share wholesale pricing, availability, and dispatch timeline.`
+        : `*Quick Order: Sai Traders*\n\nI want to buy:\n- *${selection.product.name}*\nPack Size: ${selection.option.label}\nPrice: ${formatCurrency(selection.unitPrice)}\n\nPlease confirm availability.`;
     window.open(`https://wa.me/919637324010?text=${encodeURIComponent(message)}`, '_blank');
 }
 
@@ -1233,8 +1401,8 @@ function renderCharts() {
             datasets: [{
                 label: 'Revenue',
                 data: monthValues.length ? monthValues : [0],
-                borderColor: '#c98b2e',
-                backgroundColor: 'rgba(201, 139, 46, 0.14)',
+                borderColor: '#2f855a',
+                backgroundColor: 'rgba(47, 133, 90, 0.14)',
                 fill: true,
                 tension: 0.35,
                 borderWidth: 3,
@@ -1271,7 +1439,7 @@ function renderCharts() {
             labels: categoryEntries.length ? categoryEntries.map(entry => entry[0]) : ['No Data'],
             datasets: [{
                 data: categoryEntries.length ? categoryEntries.map(entry => entry[1]) : [1],
-                backgroundColor: ['#c98b2e', '#2563eb', '#15803d', '#b45309', '#7c3aed'],
+                backgroundColor: ['#2f855a', '#49a078', '#2f7d6b', '#7aa95c', '#99c97c'],
                 borderWidth: 0
             }]
         },
@@ -1412,6 +1580,7 @@ function exportOrders() {
 
 window.filterCategory = filterCategory;
 window.handleSort = handleSort;
+window.updateProductWeight = updateProductWeight;
 window.addToCart = addToCart;
 window.updateQuantity = updateQuantity;
 window.removeFromCart = removeFromCart;
@@ -1426,6 +1595,7 @@ window.closeModal = closeModal;
 
 bindModalControls();
 document.addEventListener('DOMContentLoaded', () => {
+    applyTheme(getSavedTheme());
     initStorefront();
     initAdminDashboard();
     iconRefresh();
