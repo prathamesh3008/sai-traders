@@ -2194,6 +2194,87 @@ h3,
     resize: vertical;
 }
 
+.payment-mode-group {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+}
+
+.payment-option {
+    position: relative;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 52px;
+    padding: 0 16px;
+    border: 1px solid var(--border);
+    border-radius: 14px;
+    background: var(--white);
+    color: var(--text-light);
+    font-weight: 700;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.payment-option input {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+
+.payment-option:hover {
+    border-color: var(--border-strong);
+    color: var(--text-dark);
+}
+
+.payment-option.is-active {
+    border-color: transparent;
+    background: linear-gradient(135deg, color-mix(in srgb, var(--primary) 82%, #ffffff 18%), var(--primary-dark));
+    color: var(--white);
+    box-shadow: 0 14px 28px color-mix(in srgb, var(--primary) 20%, transparent);
+}
+
+.payment-qr-panel {
+    display: grid;
+    gap: 12px;
+    margin-top: 4px;
+}
+
+.payment-qr-panel[hidden] {
+    display: none !important;
+}
+
+.payment-qr-card {
+    display: grid;
+    grid-template-columns: 1fr 148px;
+    gap: 16px;
+    align-items: center;
+    padding: 16px;
+    border: 1px solid var(--border);
+    border-radius: 18px;
+    background: linear-gradient(180deg, #ffffff, #fbfcfe);
+}
+
+.payment-qr-card h4 {
+    margin: 6px 0 8px;
+    font-size: 1.1rem;
+}
+
+.payment-qr-image {
+    width: 100%;
+    aspect-ratio: 1 / 1;
+    object-fit: cover;
+    border-radius: 14px;
+    border: 1px solid var(--border);
+    background: #ffffff;
+}
+
+.payment-qr-note {
+    color: var(--text-light);
+    font-size: 0.86rem;
+    line-height: 1.55;
+}
+
 .checkout-summary {
     display: grid;
     gap: 12px;
@@ -2235,6 +2316,7 @@ h3,
     padding: 24px;
     background: rgba(15, 23, 42, 0.5);
     z-index: 1300;
+    overflow-y: auto;
 }
 
 .modal.is-open {
@@ -2243,6 +2325,7 @@ h3,
 
 .modal-dialog {
     width: min(640px, 100%);
+    margin: auto;
     animation: fadeInUp 0.18s ease;
 }
 
@@ -2260,6 +2343,8 @@ h3,
     border-radius: 20px;
     padding: 24px;
     box-shadow: var(--shadow-lg);
+    max-height: calc(100vh - 48px);
+    overflow-y: auto;
 }
 
 .modal-close {
@@ -2275,6 +2360,8 @@ h3,
 
 .modal-copy {
     color: var(--text-light);
+    margin-bottom: 16px;
+    line-height: 1.6;
 }
 
 .modal-footer {
@@ -2600,6 +2687,21 @@ h3,
 }
 
 @media (max-width: 768px) {
+    .modal {
+        padding: 14px;
+    }
+
+    .modal-content {
+        max-height: calc(100vh - 28px);
+        padding: 18px;
+        border-radius: 18px;
+    }
+
+    .payment-qr-card {
+        grid-template-columns: 1fr;
+        padding: 14px;
+    }
+
     .admin-auth-page {
         padding: 10px;
     }
@@ -2899,6 +3001,11 @@ h3,
     .stats-grid,
     .form-grid,
     .order-details-grid {
+        grid-template-columns: 1fr;
+    }
+
+    .payment-mode-group,
+    .payment-qr-card {
         grid-template-columns: 1fr;
     }
 

@@ -391,6 +391,10 @@ function bindStorefrontEvents() {
         document.getElementById(id)?.addEventListener('input', () => clearCheckoutError(id));
     });
 
+    document.querySelectorAll('input[name="checkout-payment-mode"]').forEach(input => {
+        input.addEventListener('change', updateCheckoutPaymentMode);
+    });
+
     window.addEventListener('scroll', () => {
         const nav = document.querySelector('.navbar');
         if (!nav) return;
@@ -755,6 +759,8 @@ async function checkoutWhatsApp() {
 
     appState.store.checkoutItems = null;
     populateCheckoutSummary();
+    resetCheckoutPaymentMode('Cash on Delivery');
+    hideCart();
     openModal('checkout-modal');
 }
 
@@ -770,6 +776,32 @@ function setCheckoutError(id, message) {
     const error = document.getElementById(`${id}-error`);
     input?.closest('.form-group')?.classList.add('is-invalid');
     if (error) error.textContent = message;
+}
+
+function getSelectedPaymentMode() {
+    return document.querySelector('input[name="checkout-payment-mode"]:checked')?.value || 'Cash on Delivery';
+}
+
+function resetCheckoutPaymentMode(mode = 'Cash on Delivery') {
+    const input = document.querySelector(`input[name="checkout-payment-mode"][value="${mode}"]`);
+    if (input) {
+        input.checked = true;
+    }
+    updateCheckoutPaymentMode();
+}
+
+function updateCheckoutPaymentMode() {
+    const paymentMode = getSelectedPaymentMode();
+    const qrPanel = document.getElementById('payment-qr-panel');
+
+    document.querySelectorAll('.payment-option').forEach(option => {
+        const input = option.querySelector('input');
+        option.classList.toggle('is-active', input?.checked);
+    });
+
+    if (qrPanel) {
+        qrPanel.hidden = paymentMode !== 'Online UPI';
+    }
 }
 
 function populateCheckoutSummary() {
@@ -826,6 +858,7 @@ async function submitCheckoutOrder(event) {
     const phone = document.getElementById('checkout-phone').value.trim();
     const address = document.getElementById('checkout-address').value.trim();
     const checkoutItems = getCheckoutItems();
+    const paymentMode = getSelectedPaymentMode();
     const productDetails = checkoutItems.map(item => `${item.name} (${item.quantity} x ${item.weightLabel})`).join(', ');
     const totalPacks = checkoutItems.reduce((sum, item) => sum + Number(item.quantity), 0);
     const totalWeightKg = checkoutItems.reduce((sum, item) => sum + (Number(item.weightKg || 0) * Number(item.quantity)), 0);
@@ -838,7 +871,7 @@ async function submitCheckoutOrder(event) {
         productDetails,
         totalQuantity: Number(totalWeightKg.toFixed(2)),
         totalPrice,
-        paymentMethod: 'Cash on Delivery',
+        paymentMethod: paymentMode,
         status: 'Pending'
     };
 
@@ -857,7 +890,12 @@ async function submitCheckoutOrder(event) {
         message += `*Customer:* ${customerName}\n`;
         message += `*Mobile:* ${phone}\n`;
         message += `*Address:* ${address}\n`;
-        message += `*Payment:* Cash on Delivery\n\n`;
+        message += `*Payment:* ${paymentMode}\n`;
+        if (paymentMode === 'Online UPI') {
+            message += `*Payment Status:* Paid successfully online\n`;
+            message += `*Note:* I am sending my payment screenshot in WhatsApp.\n`;
+        }
+        message += `\n`;
         message += `*Order Items*\n`;
         checkoutItems.forEach(item => {
             message += `- *${item.name}*\n  Pack: ${item.weightLabel}\n  Packs: ${item.quantity}\n  Total Weight: ${formatWeight(Number(item.weightKg) * Number(item.quantity))}\n  Price: ${formatCurrency(Number(item.unitPrice) * Number(item.quantity))}\n`;
@@ -865,7 +903,9 @@ async function submitCheckoutOrder(event) {
         message += `\n*Total Packs:* ${totalPacks}`;
         message += `\n*Total Weight:* ${formatWeight(totalWeightKg)}`;
         message += `\n*Grand Total:* ${formatCurrency(totalPrice)}`;
-        message += `\n\nPlease confirm this order.`;
+        message += paymentMode === 'Online UPI'
+            ? `\n\nPayment completed successfully. Please verify after I attach the screenshot.`
+            : `\n\nPlease confirm this order.`;
 
         if (appState.store.checkoutItems) {
             appState.store.checkoutItems = null;
@@ -876,6 +916,7 @@ async function submitCheckoutOrder(event) {
         }
         hideCart();
         document.getElementById('checkout-form').reset();
+        resetCheckoutPaymentMode('Cash on Delivery');
         closeModal('checkout-modal');
         showToast('Order sent to WhatsApp successfully.', 'success');
         window.open(`https://wa.me/919637324010?text=${encodeURIComponent(message)}`, '_blank');
@@ -902,6 +943,8 @@ function buyNow(productId) {
     }];
 
     populateCheckoutSummary();
+    resetCheckoutPaymentMode('Cash on Delivery');
+    hideCart();
     openModal('checkout-modal');
 }
 
@@ -1666,6 +1709,7 @@ document.addEventListener('DOMContentLoaded', () => {
     applyTheme(getSavedTheme());
     initStorefront();
     initAdminDashboard();
+    updateCheckoutPaymentMode();
     iconRefresh();
 });
 

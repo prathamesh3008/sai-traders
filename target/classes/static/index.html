@@ -169,6 +169,32 @@
                         <p class="field-error" id="checkout-address-error"></p>
                     </div>
 
+                    <div class="form-group">
+                        <label>Payment Mode</label>
+                        <div class="payment-mode-group" id="payment-mode-group">
+                            <label class="payment-option is-active">
+                                <input type="radio" name="checkout-payment-mode" value="Cash on Delivery" checked>
+                                <span>Cash on Delivery</span>
+                            </label>
+                            <label class="payment-option">
+                                <input type="radio" name="checkout-payment-mode" value="Online UPI">
+                                <span>Online UPI</span>
+                            </label>
+                        </div>
+                    </div>
+
+                    <div class="payment-qr-panel" id="payment-qr-panel" hidden>
+                        <div class="payment-qr-card">
+                            <div>
+                                <p class="eyebrow">Scan To Pay</p>
+                                <h4>UPI QR Payment</h4>
+                                <p class="modal-copy">Pay online by scanning this QR. After payment, click <strong>Send to WhatsApp</strong> and attach your payment screenshot there.</p>
+                            </div>
+                            <img id="payment-qr-image" class="payment-qr-image" src="/payment-qr.png" alt="UPI payment QR code" onerror="this.onerror=null;this.src='/payment-qr-placeholder.svg';">
+                        </div>
+                        <p class="payment-qr-note">Use any UPI app. Card gateway is not used here. Share payment screenshot on WhatsApp after successful payment.</p>
+                    </div>
+
                     <div class="checkout-summary">
                         <div class="checkout-summary-row">
                             <span>Total packs</span>
