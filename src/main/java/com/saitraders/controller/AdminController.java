@@ -58,6 +58,9 @@ public class AdminController {
         if (session.getAttribute("admin") == null) {
             return "redirect:/admin/login";
         }
+        model.addAttribute("stats", buildStatsPayload());
+        model.addAttribute("products", productService.getAllProducts());
+        model.addAttribute("orders", orderService.getAllOrders());
         return "admin-dashboard";
     }
 

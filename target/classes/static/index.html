@@ -2,14 +2,23 @@
 <html lang="en">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, shrink-to-fit=no">
     <title>Sai Traders | Premium Dry Fruits Wholesale</title>
     <meta name="description" content="Sai Traders - Premium dry fruits wholesaler in Hadapsar, Pune. Best quality cashews, almonds, and more.">
     <meta name="keywords" content="Dry fruits wholesale Hadapsar Pune, Best dry fruits supplier Pune, Sai Traders, Premium dry fruits">
+    <script>
+        (function () {
+            var savedTheme = localStorage.getItem('sai_traders_theme') || 'green';
+            if (savedTheme !== 'green') {
+                document.documentElement.setAttribute('data-theme', savedTheme);
+            }
+        }());
+    </script>
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
-    <link rel="stylesheet" href="style.css">
+    <link rel="stylesheet" href="shared.css">
+    <link rel="stylesheet" href="storefront.css">
 </head>
 <body>
     <nav class="navbar">
@@ -295,6 +304,10 @@
                             <i data-lucide="mail"></i>
                             <span>sales@saitraders.com</span>
                         </a>
+                        <a class="footer-contact-card" href="https://www.instagram.com/saitraderspune/" target="_blank" rel="noreferrer">
+                            <i data-lucide="instagram"></i>
+                            <span>@saitraderspune</span>
+                        </a>
                     </div>
                     <div class="social-links">
                         <a href="https://wa.me/919637324010" target="_blank" rel="noreferrer" aria-label="WhatsApp">
@@ -305,6 +318,13 @@
                         </a>
                         <a href="mailto:sales@saitraders.com" aria-label="Email Sai Traders">
                             <i data-lucide="mail"></i>
+                        </a>
+                        <a href="https://www.instagram.com/saitraderspune/" target="_blank" rel="noreferrer" aria-label="Instagram">
+                            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <rect x="2" y="2" width="20" height="20" rx="5" ry="5"></rect>
+                                <path d="M16 11.37a4 4 0 1 1-3.37-3.37 4 4 0 0 1 3.37 3.37z"></path>
+                                <line x1="17.5" y1="6.5" x2="17.51" y2="6.5"></line>
+                            </svg>
                         </a>
                     </div>
                 </div>
@@ -325,7 +345,8 @@
     </footer>
 
     <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-    <script src="script.js"></script>
+    <script src="shared.js"></script>
+    <script src="storefront.js"></script>
     <script>
         AOS.init({ duration: 800, once: true, offset: 100 });
         lucide.createIcons();
