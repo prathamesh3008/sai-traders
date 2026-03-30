@@ -632,8 +632,19 @@ function addToCart(productId) {
     if (!selection) return;
 
     if (selection.option.isBulk) {
-        const message = `*Bulk Order Request - Sai Traders*\n\nI want to place a bulk order for:\n- *${selection.product.name}*\nRequested quantity: *More than 2 kg*\n\nPlease share wholesale pricing and availability.`;
-        window.open(`https://wa.me/919637324010?text=${encodeURIComponent(message)}`, '_blank');
+        appState.store.checkoutItems = [{
+            ...selection.product,
+            cartKey: `bulk-order-${Number(selection.product.id)}-${Date.now()}`,
+            quantity: 1,
+            weightId: selection.option.id,
+            weightLabel: selection.option.label,
+            weightKg: 0,
+            unitPrice: 0
+        }];
+        populateCheckoutSummary();
+        resetCheckoutPaymentMode('Cash on Delivery');
+        hideCart();
+        openModal('checkout-modal');
         return;
     }
 
@@ -859,53 +870,29 @@ async function submitCheckoutOrder(event) {
     const address = document.getElementById('checkout-address').value.trim();
     const checkoutItems = getCheckoutItems();
     const paymentMode = getSelectedPaymentMode();
-    const productDetails = checkoutItems.map(item => `${item.name} (${item.quantity} x ${item.weightLabel})`).join(', ');
-    const totalPacks = checkoutItems.reduce((sum, item) => sum + Number(item.quantity), 0);
-    const totalWeightKg = checkoutItems.reduce((sum, item) => sum + (Number(item.weightKg || 0) * Number(item.quantity)), 0);
-    const totalPrice = checkoutItems.reduce((sum, item) => sum + Number(item.unitPrice) * Number(item.quantity), 0);
-
     const payload = {
         customerName,
         phone,
         address,
-        productDetails,
-        totalQuantity: Number(totalWeightKg.toFixed(2)),
-        totalPrice,
         paymentMethod: paymentMode,
-        status: 'Pending'
+        items: checkoutItems.map(item => ({
+            productId: Number(item.id),
+            weightId: item.weightId || '1kg',
+            quantity: Math.max(1, Number(item.quantity) || 1)
+        }))
     };
 
     setLoadingButton(submitButton, true, 'Sending...');
 
     try {
-        const response = await fetch('/api/orders', {
+        const response = await fetch('/api/orders/checkout', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload)
         });
 
         if (!response.ok) throw new Error('Order creation failed');
-
-        let message = `*New Order - Sai Traders*\n\n`;
-        message += `*Customer:* ${customerName}\n`;
-        message += `*Mobile:* ${phone}\n`;
-        message += `*Address:* ${address}\n`;
-        message += `*Payment:* ${paymentMode}\n`;
-        if (paymentMode === 'Online UPI') {
-            message += `*Payment Status:* Paid successfully online\n`;
-            message += `*Note:* I am sending my payment screenshot in WhatsApp.\n`;
-        }
-        message += `\n`;
-        message += `*Order Items*\n`;
-        checkoutItems.forEach(item => {
-            message += `- *${item.name}*\n  Pack: ${item.weightLabel}\n  Packs: ${item.quantity}\n  Total Weight: ${formatWeight(Number(item.weightKg) * Number(item.quantity))}\n  Price: ${formatCurrency(Number(item.unitPrice) * Number(item.quantity))}\n`;
-        });
-        message += `\n*Total Packs:* ${totalPacks}`;
-        message += `\n*Total Weight:* ${formatWeight(totalWeightKg)}`;
-        message += `\n*Grand Total:* ${formatCurrency(totalPrice)}`;
-        message += paymentMode === 'Online UPI'
-            ? `\n\nPayment completed successfully. Please verify after I attach the screenshot.`
-            : `\n\nPlease confirm this order.`;
+        const result = await response.json();
 
         if (appState.store.checkoutItems) {
             appState.store.checkoutItems = null;
@@ -919,7 +906,7 @@ async function submitCheckoutOrder(event) {
         resetCheckoutPaymentMode('Cash on Delivery');
         closeModal('checkout-modal');
         showToast('Order sent to WhatsApp successfully.', 'success');
-        window.open(`https://wa.me/919637324010?text=${encodeURIComponent(message)}`, '_blank');
+        window.open(result.whatsappUrl, '_blank');
     } catch (error) {
         console.error(error);
         showToast('Failed to place order. Please try again.', 'error');
