@@ -390,22 +390,6 @@ function enforceViewportLock() {
         }
         lastTouchEnd = now;
     }, { passive: false });
-
-    const resetZoom = () => {
-        const scale = window.visualViewport?.scale || 1;
-        if (Math.abs(scale - 1) < 0.01) {
-            sessionStorage.removeItem('sai_traders_zoom_reset');
-            return;
-        }
-
-        if (!sessionStorage.getItem('sai_traders_zoom_reset')) {
-            sessionStorage.setItem('sai_traders_zoom_reset', '1');
-            window.location.reload();
-        }
-    };
-
-    window.visualViewport?.addEventListener('resize', resetZoom);
-    window.addEventListener('pageshow', resetZoom);
 }
 
 window.closeModal = closeModal;

@@ -206,9 +206,13 @@ async function handleSearch(query) {
     const term = query.trim().toLowerCase();
     const hero = document.querySelector('.hero');
     const badges = document.querySelector('.trust-badges');
+    const productsSection = document.querySelector('.products');
+    const filtersSection = document.querySelector('.filters-section');
 
     hero?.style.setProperty('display', term ? 'none' : 'grid');
     badges?.style.setProperty('display', term ? 'none' : 'grid');
+    productsSection?.classList.toggle('is-searching', Boolean(term));
+    filtersSection?.classList.toggle('is-searching', Boolean(term));
 
     if (!term) {
         appState.store.filteredProducts = [...appState.store.allProducts];
@@ -486,8 +490,18 @@ function populateCheckoutSummary() {
     document.getElementById('checkout-total-price').textContent = formatCurrency(totalPrice);
     document.getElementById('checkout-summary-list').innerHTML = checkoutItems.map(item => `
         <div class="checkout-summary-item">
-            <span>${escapeHtml(item.name)} x ${Number(item.quantity)} (${escapeHtml(item.weightLabel)})</span>
-            <strong>${formatCurrency(Number(item.unitPrice) * Number(item.quantity))}</strong>
+            <img
+                src="${escapeHtml(getProductImage(item.imageUrl))}"
+                alt="${escapeHtml(item.name)}"
+                class="checkout-summary-thumb"
+                loading="lazy"
+                onerror="this.onerror=null;this.src='${FALLBACK_IMAGE}'"
+            >
+            <div class="checkout-summary-meta">
+                <strong>${escapeHtml(item.name)}</strong>
+                <span>${Number(item.quantity)} pack${Number(item.quantity) === 1 ? '' : 's'} • ${escapeHtml(item.weightLabel)}</span>
+            </div>
+            <strong class="checkout-summary-price">${formatCurrency(Number(item.unitPrice) * Number(item.quantity))}</strong>
         </div>
     `).join('');
 }

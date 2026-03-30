@@ -81,6 +81,8 @@
     display: flex;
     list-style: none;
     gap: 18px;
+    margin: 0;
+    padding: 0;
 }
 
 .nav-links a {
@@ -122,6 +124,16 @@
     border-radius: 12px;
     cursor: pointer;
     color: var(--secondary);
+}
+
+.cart-btn {
+    border: 1px solid transparent;
+    background: transparent;
+}
+
+.menu-toggle {
+    border: 1px solid transparent;
+    background: transparent;
 }
 
 .cart-btn:hover,
@@ -349,6 +361,15 @@
     align-items: center;
     justify-content: space-between;
     gap: 16px;
+}
+
+.products.is-searching .section-header {
+    display: none;
+}
+
+.filters-section.is-searching .category-filters,
+.filters-section.is-searching .sort-container {
+    display: none;
 }
 
 .search-results-bar p {
@@ -995,19 +1016,54 @@
     .nav-content {
         min-height: 64px;
         justify-content: space-between;
-    }
-
-    .search-container {
-        display: none;
-    }
-
-    .nav-actions {
-        margin-left: 0;
+        flex-wrap: wrap;
+        align-items: center;
         gap: 10px;
     }
 
+    .search-container {
+        display: block;
+        order: 3;
+        flex: 1 1 100%;
+        max-width: 100%;
+        margin: 4px 0 0;
+        padding: 10px 12px;
+        border-radius: 18px;
+        background: rgba(255, 255, 255, 0.94);
+        border: 1px solid rgba(217, 226, 236, 0.92);
+        box-shadow: var(--shadow-sm);
+    }
+
+    .nav-actions {
+        order: 2;
+        margin-left: 0;
+        gap: 8px;
+    }
+
+    .search-input {
+        min-height: 48px;
+        padding: 0 52px 0 16px;
+        border-radius: 16px;
+        border-color: color-mix(in srgb, var(--primary) 18%, var(--border) 82%);
+        background: linear-gradient(180deg, #ffffff, #f8fbfd);
+        font-size: 0.98rem;
+        font-weight: 600;
+        box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.7);
+    }
+
+    .search-input::placeholder {
+        color: color-mix(in srgb, var(--text-light) 88%, #ffffff 12%);
+        font-weight: 500;
+    }
+
+    .search-icon {
+        right: 16px;
+        width: 18px;
+        height: 18px;
+        color: var(--primary-dark);
+    }
+
     .nav-links {
-        display: none;
         position: fixed;
         top: 76px;
         left: 16px;
@@ -1023,14 +1079,41 @@
         flex-direction: column;
         gap: 10px;
         z-index: 1200;
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+        transform: translateY(-10px);
+        transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s ease;
     }
 
     .nav-links.active {
-        display: flex;
+        opacity: 1;
+        visibility: visible;
+        pointer-events: auto;
+        transform: translateY(0);
     }
 
     .menu-toggle {
         display: inline-flex;
+    }
+
+    .cart-btn,
+    .menu-toggle,
+    .theme-toggle {
+        width: 42px;
+        min-width: 42px;
+        height: 42px;
+        border-radius: 12px;
+        border: 1px solid var(--border);
+        background: var(--white);
+        box-shadow: var(--shadow-sm);
+    }
+
+    .cart-btn i,
+    .menu-toggle i,
+    .theme-toggle i {
+        width: 18px;
+        height: 18px;
     }
 
     .theme-toggle span {
@@ -1079,7 +1162,7 @@
     .filters-content {
         min-height: auto;
         gap: 12px;
-        padding: 12px 0;
+        padding: 14px 0 12px;
         max-width: 100%;
     }
 
@@ -1101,6 +1184,34 @@
     .sort-select {
         min-width: 0;
         width: 100%;
+    }
+
+    .search-results-bar {
+        margin-bottom: 16px;
+        padding: 16px;
+        border-radius: 18px;
+        gap: 12px;
+        background:
+            radial-gradient(circle at top right, color-mix(in srgb, var(--primary-soft) 62%, transparent), transparent 34%),
+            linear-gradient(180deg, rgba(255, 255, 255, 0.98), rgba(250, 252, 254, 0.98));
+    }
+
+    .search-results-bar strong {
+        display: block;
+        font-size: 1rem;
+        color: var(--secondary);
+        margin-bottom: 2px;
+    }
+
+    .search-results-bar p {
+        font-size: 0.9rem;
+        margin: 0;
+    }
+
+    .search-results-bar .btn {
+        min-height: 42px;
+        border-radius: 14px;
+        font-weight: 700;
     }
 
     .product-grid,
@@ -1188,6 +1299,27 @@
 
     .nav-content {
         min-height: 60px;
+        gap: 10px;
+    }
+
+    .logo {
+        font-size: 1.45rem;
+    }
+
+    .search-container {
+        margin-top: 0;
+        padding: 8px 10px;
+        border-radius: 16px;
+    }
+
+    .search-input {
+        min-height: 46px;
+        padding: 0 48px 0 14px;
+        font-size: 0.94rem;
+    }
+
+    .search-results-bar {
+        padding: 14px;
     }
 
     .nav-links {
@@ -1196,6 +1328,10 @@
         max-width: calc(100% - 20px);
         left: 10px;
         right: 10px;
+    }
+
+    .nav-actions {
+        gap: 6px;
     }
 
     .hero h1 {

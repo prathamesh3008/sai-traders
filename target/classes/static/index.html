@@ -17,8 +17,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@700&family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet">
     <link href="https://unpkg.com/aos@2.3.1/dist/aos.css" rel="stylesheet">
     <script src="https://unpkg.com/lucide@latest"></script>
-    <link rel="stylesheet" href="shared.css">
-    <link rel="stylesheet" href="storefront.css">
+    <link rel="stylesheet" href="shared.css?v=20260330-2318">
+    <link rel="stylesheet" href="storefront.css?v=20260330-2318">
 </head>
 <body>
     <nav class="navbar">
@@ -44,9 +44,9 @@
                     <i data-lucide="shopping-cart"></i>
                     <span class="cart-count" id="cart-count">0</span>
                 </button>
-                <div class="menu-toggle">
+                <button class="menu-toggle" type="button" aria-label="Open navigation menu">
                     <i data-lucide="menu"></i>
-                </div>
+                </button>
             </div>
         </div>
     </nav>
@@ -144,7 +144,7 @@
     </div>
 
     <div id="checkout-modal" class="modal" aria-hidden="true">
-        <div class="modal-dialog">
+        <div class="modal-dialog checkout-modal-dialog">
             <div class="modal-content">
                 <button type="button" class="modal-close" data-close-modal="checkout-modal" aria-label="Close checkout form">
                     <i data-lucide="x"></i>
@@ -153,6 +153,7 @@
                     <div>
                         <p class="eyebrow">Checkout</p>
                         <h3>Confirm your WhatsApp order</h3>
+                        <p class="checkout-subcopy">Fill in your details, choose payment, and send the order directly to WhatsApp.</p>
                     </div>
                 </div>
                 <p class="modal-copy">Your order is saved when you submit this form. After that, WhatsApp opens and you should press <strong>Send</strong> there to share the message.</p>
@@ -183,11 +184,23 @@
                         <div class="payment-mode-group" id="payment-mode-group">
                             <label class="payment-option is-active">
                                 <input type="radio" name="checkout-payment-mode" value="Cash on Delivery" checked>
-                                <span>Cash on Delivery</span>
+                                <span class="payment-option-icon">
+                                    <i data-lucide="truck"></i>
+                                </span>
+                                <span class="payment-option-copy">
+                                    <strong>Cash on Delivery</strong>
+                                    <small>Pay after delivery</small>
+                                </span>
                             </label>
                             <label class="payment-option">
                                 <input type="radio" name="checkout-payment-mode" value="Online UPI">
-                                <span>Online UPI</span>
+                                <span class="payment-option-icon">
+                                    <i data-lucide="qr-code"></i>
+                                </span>
+                                <span class="payment-option-copy">
+                                    <strong>Online UPI</strong>
+                                    <small>Scan and pay instantly</small>
+                                </span>
                             </label>
                         </div>
                     </div>
@@ -205,6 +218,12 @@
                     </div>
 
                     <div class="checkout-summary">
+                        <div class="checkout-summary-head">
+                            <div>
+                                <p class="eyebrow">Order Summary</p>
+                                <h4>Review items before sending</h4>
+                            </div>
+                        </div>
                         <div class="checkout-summary-row">
                             <span>Total packs</span>
                             <strong id="checkout-total-items">0 packs</strong>
@@ -345,8 +364,8 @@
     </footer>
 
     <script src="https://unpkg.com/aos@2.3.1/dist/aos.js"></script>
-    <script src="shared.js"></script>
-    <script src="storefront.js"></script>
+    <script src="shared.js?v=20260330-2318"></script>
+    <script src="storefront.js?v=20260330-2318"></script>
     <script>
         AOS.init({ duration: 800, once: true, offset: 100 });
         lucide.createIcons();
