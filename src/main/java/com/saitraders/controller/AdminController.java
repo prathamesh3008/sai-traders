@@ -68,12 +68,19 @@ public class AdminController {
     public ResponseEntity<Map<String, Object>> getStats(HttpSession session) {
         if (session.getAttribute("admin") == null) return ResponseEntity.status(401).build();
 
-        Map<String, Object> stats = new HashMap<>();
-        stats.put("totalProducts", productService.getTotalProducts());
-        stats.put("totalOrders", orderService.getTotalOrders());
-        stats.put("totalRevenue", orderService.getTotalRevenue());
-        stats.put("lowStockCount", productService.getLowStockCount());
-        return ResponseEntity.ok(stats);
+        return ResponseEntity.ok(buildStatsPayload());
+    }
+
+    @GetMapping("/api/bootstrap")
+    @ResponseBody
+    public ResponseEntity<Map<String, Object>> getBootstrapData(HttpSession session) {
+        if (session.getAttribute("admin") == null) return ResponseEntity.status(401).build();
+
+        Map<String, Object> payload = new HashMap<>();
+        payload.put("stats", buildStatsPayload());
+        payload.put("products", productService.getAllProducts());
+        payload.put("orders", orderService.getAllOrders());
+        return ResponseEntity.ok(payload);
     }
 
     @GetMapping("/api/orders")
@@ -105,5 +112,14 @@ public class AdminController {
 
         orderService.deleteOrder(id);
         return ResponseEntity.ok().build();
+    }
+
+    private Map<String, Object> buildStatsPayload() {
+        Map<String, Object> stats = new HashMap<>();
+        stats.put("totalProducts", productService.getTotalProducts());
+        stats.put("totalOrders", orderService.getTotalOrders());
+        stats.put("totalRevenue", orderService.getTotalRevenue());
+        stats.put("lowStockCount", productService.getLowStockCount());
+        return stats;
     }
 }

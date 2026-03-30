@@ -627,24 +627,32 @@ function updateProductWeight(productId) {
     priceNode.innerHTML = `${formatCurrency(selection.unitPrice)} <span>${selection.option.label}</span>`;
 }
 
+function createCheckoutItem(selection, quantity = 1, cartKeyPrefix = 'checkout') {
+    return {
+        ...selection.product,
+        cartKey: `${cartKeyPrefix}-${Number(selection.product.id)}-${selection.option.id}-${Date.now()}`,
+        quantity,
+        weightId: selection.option.id,
+        weightLabel: selection.option.label,
+        weightKg: selection.option.multiplier || 0,
+        unitPrice: selection.option.isBulk ? 0 : selection.unitPrice
+    };
+}
+
+function openCheckoutWithItems(items) {
+    appState.store.checkoutItems = items;
+    populateCheckoutSummary();
+    resetCheckoutPaymentMode('Cash on Delivery');
+    hideCart();
+    openModal('checkout-modal');
+}
+
 function addToCart(productId) {
     const selection = getSelectedWeightSelection(productId);
     if (!selection) return;
 
     if (selection.option.isBulk) {
-        appState.store.checkoutItems = [{
-            ...selection.product,
-            cartKey: `bulk-order-${Number(selection.product.id)}-${Date.now()}`,
-            quantity: 1,
-            weightId: selection.option.id,
-            weightLabel: selection.option.label,
-            weightKg: 0,
-            unitPrice: 0
-        }];
-        populateCheckoutSummary();
-        resetCheckoutPaymentMode('Cash on Delivery');
-        hideCart();
-        openModal('checkout-modal');
+        openCheckoutWithItems([createCheckoutItem(selection, 1, 'bulk-order')]);
         return;
     }
 
@@ -768,11 +776,7 @@ async function checkoutWhatsApp() {
         return;
     }
 
-    appState.store.checkoutItems = null;
-    populateCheckoutSummary();
-    resetCheckoutPaymentMode('Cash on Delivery');
-    hideCart();
-    openModal('checkout-modal');
+    openCheckoutWithItems(null);
 }
 
 function clearCheckoutError(id) {
@@ -836,7 +840,6 @@ function validateCheckoutForm() {
 
     const customerName = document.getElementById('checkout-name').value.trim();
     const phone = document.getElementById('checkout-phone').value.trim();
-    const address = document.getElementById('checkout-address').value.trim();
     let valid = true;
 
     if (!customerName) {
@@ -846,11 +849,6 @@ function validateCheckoutForm() {
 
     if (!/^[6-9]\d{9}$/.test(phone)) {
         setCheckoutError('checkout-phone', 'Enter a valid 10-digit mobile number.');
-        valid = false;
-    }
-
-    if (address.length < 10) {
-        setCheckoutError('checkout-address', 'Delivery address must be detailed enough for delivery.');
         valid = false;
     }
 
@@ -919,29 +917,14 @@ function buyNow(productId) {
     const selection = getSelectedWeightSelection(productId);
     if (!selection) return;
 
-    appState.store.checkoutItems = [{
-        ...selection.product,
-        cartKey: `buy-now-${Number(selection.product.id)}-${selection.option.id}-${Date.now()}`,
-        quantity: 1,
-        weightId: selection.option.id,
-        weightLabel: selection.option.label,
-        weightKg: selection.option.multiplier || 0,
-        unitPrice: selection.unitPrice
-    }];
-
-    populateCheckoutSummary();
-    resetCheckoutPaymentMode('Cash on Delivery');
-    hideCart();
-    openModal('checkout-modal');
+    openCheckoutWithItems([createCheckoutItem(selection, 1, 'buy-now')]);
 }
 
 function initAdminDashboard() {
     if (!document.body.classList.contains('admin-layout')) return;
 
     bindAdminEvents();
-    loadDashboardStats();
-    loadAdminProducts();
-    loadOrders();
+    refreshAdminData();
 }
 
 function bindAdminEvents() {
@@ -1033,34 +1016,34 @@ function setAdminSection(section) {
     closeAdminSidebar();
 }
 
-async function loadDashboardStats() {
-    try {
-        const response = await fetch('/admin/api/stats');
-        if (!response.ok) throw new Error('Failed to fetch dashboard stats');
-        const stats = await response.json();
-        document.getElementById('stat-total-products').textContent = Number(stats.totalProducts || 0);
-        document.getElementById('stat-total-orders').textContent = Number(stats.totalOrders || 0);
-        document.getElementById('stat-total-revenue').textContent = formatCurrency(stats.totalRevenue || 0);
-        document.getElementById('stat-low-stock').textContent = Number(stats.lowStockCount || 0);
-    } catch (error) {
-        console.error(error);
-        showToast('Unable to load dashboard stats.', 'error');
-    }
+function renderDashboardStats(stats = {}) {
+    document.getElementById('stat-total-products').textContent = Number(stats.totalProducts || 0);
+    document.getElementById('stat-total-orders').textContent = Number(stats.totalOrders || 0);
+    document.getElementById('stat-total-revenue').textContent = formatCurrency(stats.totalRevenue || 0);
+    document.getElementById('stat-low-stock').textContent = Number(stats.lowStockCount || 0);
 }
-async function loadAdminProducts() {
+
+async function refreshAdminData() {
     renderTableLoading('admin-product-list', 5);
+    renderTableLoading('admin-order-list', 7);
 
     try {
-        const response = await fetch('/api/products');
-        if (!response.ok) throw new Error('Failed to fetch products');
-        appState.admin.products = await response.json();
+        const response = await fetch('/admin/api/bootstrap');
+        if (!response.ok) throw new Error('Failed to fetch admin dashboard data');
+        const payload = await response.json();
+        appState.admin.products = Array.isArray(payload.products) ? payload.products : [];
+        appState.admin.orders = Array.isArray(payload.orders) ? payload.orders : [];
         appState.store.allProducts = appState.admin.products;
+        renderDashboardStats(payload.stats || {});
         renderAdminProducts();
+        renderOrders();
         renderOverviewInsights();
         renderCharts();
     } catch (error) {
         console.error(error);
+        showToast('Unable to load admin dashboard data.', 'error');
         document.getElementById('admin-product-list').innerHTML = createErrorState('Failed to load products.', 5);
+        document.getElementById('admin-order-list').innerHTML = createErrorState('Failed to load orders.', 7);
         iconRefresh();
     }
 }
@@ -1243,8 +1226,7 @@ async function submitProductForm(event) {
         if (!response.ok) throw new Error('Failed to save product');
 
         closeModal('product-modal');
-        await loadAdminProducts();
-        await loadDashboardStats();
+        await refreshAdminData();
         showToast(id ? 'Product updated successfully.' : 'Product created successfully.', 'success');
     } catch (error) {
         console.error(error);
@@ -1266,29 +1248,11 @@ async function deleteProduct(id) {
         const response = await fetch(`/api/products/${id}`, { method: 'DELETE' });
         if (!response.ok) throw new Error('Delete failed');
 
-        await loadAdminProducts();
-        await loadDashboardStats();
+        await refreshAdminData();
         showToast('Product deleted successfully.', 'success');
     } catch (error) {
         console.error(error);
         showToast('Failed to delete product.', 'error');
-    }
-}
-
-async function loadOrders() {
-    renderTableLoading('admin-order-list', 7);
-
-    try {
-        const response = await fetch('/admin/api/orders');
-        if (!response.ok) throw new Error('Failed to fetch orders');
-        appState.admin.orders = await response.json();
-        renderOrders();
-        renderOverviewInsights();
-        renderCharts();
-    } catch (error) {
-        console.error(error);
-        document.getElementById('admin-order-list').innerHTML = createErrorState('Failed to load orders.', 7);
-        iconRefresh();
     }
 }
 
@@ -1606,8 +1570,7 @@ async function updateOrderStatus(id, status) {
         if (!response.ok) throw new Error('Status update failed');
 
         closeModal('order-modal');
-        await loadOrders();
-        await loadDashboardStats();
+        await refreshAdminData();
         showToast('Order status updated successfully.', 'success');
     } catch (error) {
         console.error(error);
@@ -1630,8 +1593,7 @@ async function deleteOrder(id, closeDetails = false) {
         if (!response.ok) throw new Error('Delete failed');
 
         if (closeDetails) closeModal('order-modal');
-        await loadOrders();
-        await loadDashboardStats();
+        await refreshAdminData();
         showToast('Order deleted successfully.', 'success');
     } catch (error) {
         console.error(error);

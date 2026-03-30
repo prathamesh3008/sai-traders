@@ -107,7 +107,7 @@ public class OrderService {
         Order order = new Order();
         order.setCustomerName(request.getCustomerName().trim());
         order.setPhone(request.getPhone().trim());
-        order.setAddress(request.getAddress().trim());
+        order.setAddress(request.getAddress() == null ? "" : request.getAddress().trim());
         order.setProductDetails(preview.getProductDetails());
         order.setTotalQuantity(roundWeight(preview.getTotalWeightKg()));
         order.setTotalPrice(preview.getTotalPrice());
@@ -159,9 +159,6 @@ public class OrderService {
             throw new IllegalArgumentException("Enter a valid 10-digit mobile number.");
         }
 
-        if (address.length() < 10) {
-            throw new IllegalArgumentException("Delivery address must be detailed enough for delivery.");
-        }
     }
 
     private String normalizePaymentMethod(String paymentMethod) {
@@ -178,7 +175,9 @@ public class OrderService {
         message.append("*Order ID:* ").append(savedOrder.getId()).append("\n");
         message.append("*Customer:* ").append(savedOrder.getCustomerName()).append("\n");
         message.append("*Mobile:* ").append(savedOrder.getPhone()).append("\n");
-        message.append("*Address:* ").append(savedOrder.getAddress()).append("\n");
+        message.append("*Address:* ")
+                .append(savedOrder.getAddress() == null || savedOrder.getAddress().isBlank() ? "Not provided" : savedOrder.getAddress())
+                .append("\n");
         message.append("*Payment:* ").append(paymentMethod).append("\n");
         if ("Online UPI".equals(paymentMethod)) {
             message.append("*Payment Status:* Paid successfully online\n");
