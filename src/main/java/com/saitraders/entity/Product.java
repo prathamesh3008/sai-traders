@@ -5,6 +5,10 @@ import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
+import jakarta.validation.constraints.DecimalMin;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
 
 @Entity
 @Table(name = "products")
@@ -12,9 +16,21 @@ public class Product {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
+    @NotBlank
+    @Size(max = 255)
     private String name;
+
+    @DecimalMin(value = "0.01")
     private Double price;
+
+    @DecimalMin(value = "0.0")
     private Double stock;
+
+    @Size(max = 1000)
+    @Pattern(
+            regexp = "^(https?://.+)?$",
+            message = "Image URL must be a valid http or https URL."
+    )
     private String imageUrl;
 
     public Product() {}

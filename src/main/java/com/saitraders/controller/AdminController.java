@@ -1,12 +1,16 @@
 package com.saitraders.controller;
 
 import com.saitraders.entity.Order;
+import com.saitraders.entity.Admin;
 import com.saitraders.repository.AdminRepository;
 import com.saitraders.service.OrderService;
 import com.saitraders.service.ProductService;
+import com.saitraders.util.InputSanitizer;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.http.HttpServletRequest;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -28,6 +32,9 @@ public class AdminController {
     @Autowired
     private OrderService orderService;
 
+    @Autowired
+    private PasswordEncoder passwordEncoder;
+
     @GetMapping("/login")
     public String loginPage(HttpSession session) {
         if (session.getAttribute("admin") != null) {
@@ -38,12 +45,25 @@ public class AdminController {
 
     @PostMapping("/login")
     public String login(@RequestParam String username, @RequestParam String password,
-                        HttpSession session, Model model) {
-        if (adminRepository.findByUsernameAndPassword(username, password).isPresent()) {
-            session.setAttribute("admin", username);
+                        HttpSession session, HttpServletRequest request, Model model) {
+        String safeUsername = InputSanitizer.sanitizeUsername(username);
+        String safePassword = password == null ? "" : password.trim();
+
+        if (safeUsername.isBlank() || safePassword.isBlank() || safePassword.length() > 255) {
+            model.addAttribute("error", "Invalid username or password.");
+            return "admin-login";
+        }
+
+        Admin admin = adminRepository.findByUsername(safeUsername).orElse(null);
+        if (admin != null && matchesPassword(admin, safePassword)) {
+            session.invalidate();
+            HttpSession newSession = request.getSession(true);
+            newSession.setAttribute("admin", safeUsername);
+            newSession.setAttribute("lastActivity", System.currentTimeMillis());
             return "redirect:/admin/dashboard";
         }
-        model.addAttribute("error", "Invalid credentials. Please use admin/admin.");
+
+        model.addAttribute("error", "Invalid username or password.");
         return "admin-login";
     }
 
@@ -124,5 +144,21 @@ public class AdminController {
         stats.put("totalRevenue", orderService.getTotalRevenue());
         stats.put("lowStockCount", productService.getLowStockCount());
         return stats;
+    }
+
+    private boolean matchesPassword(Admin admin, String rawPassword) {
+        String storedPassword = admin.getPassword() == null ? "" : admin.getPassword().trim();
+
+        if (storedPassword.startsWith("$2a$") || storedPassword.startsWith("$2b$") || storedPassword.startsWith("$2y$")) {
+            return passwordEncoder.matches(rawPassword, storedPassword);
+        }
+
+        if (storedPassword.equals(rawPassword)) {
+            admin.setPassword(passwordEncoder.encode(rawPassword));
+            adminRepository.save(admin);
+            return true;
+        }
+
+        return false;
     }
 }

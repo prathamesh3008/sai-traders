@@ -2,6 +2,8 @@ package com.saitraders.controller;
 
 import com.saitraders.entity.Product;
 import com.saitraders.service.ProductService;
+import com.saitraders.util.InputSanitizer;
+import jakarta.validation.Valid;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.web.bind.annotation.*;
 
@@ -9,7 +11,6 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/products")
-@CrossOrigin(origins = "*") // Allow frontend to access API
 public class ProductController {
 
     @Autowired
@@ -22,16 +23,16 @@ public class ProductController {
 
     @GetMapping("/search")
     public List<Product> searchProducts(@RequestParam String keyword) {
-        return productService.searchProducts(keyword);
+        return productService.searchProducts(InputSanitizer.sanitizeText(keyword, 100));
     }
 
     @PostMapping
-    public Product addProduct(@RequestBody Product product) {
+    public Product addProduct(@Valid @RequestBody Product product) {
         return productService.saveProduct(product);
     }
 
     @PutMapping("/{id}")
-    public Product updateProduct(@PathVariable Long id, @RequestBody Product product) {
+    public Product updateProduct(@PathVariable Long id, @Valid @RequestBody Product product) {
         return productService.getProductById(id).map(p -> {
             p.setName(product.getName());
             p.setPrice(product.getPrice());

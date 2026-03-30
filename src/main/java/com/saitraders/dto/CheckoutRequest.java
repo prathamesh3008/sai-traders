@@ -1,13 +1,31 @@
 package com.saitraders.dto;
 
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.Size;
+
 import java.util.ArrayList;
 import java.util.List;
 
 public class CheckoutRequest {
+    @NotBlank
+    @Size(max = 120)
     private String customerName;
+
+    @NotBlank
+    @Pattern(regexp = "^[6-9]\\d{9}$", message = "Enter a valid 10-digit mobile number.")
     private String phone;
+
+    @Size(max = 500)
     private String address;
+
+    @Pattern(regexp = "^(Cash on Delivery|Online UPI)?$", message = "Invalid payment method.")
     private String paymentMethod;
+
+    @Valid
+    @NotEmpty
     private List<CheckoutItemRequest> items = new ArrayList<>();
 
     public CheckoutRequest() {

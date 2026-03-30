@@ -2,6 +2,7 @@ package com.saitraders.service;
 
 import com.saitraders.entity.Product;
 import com.saitraders.repository.ProductRepository;
+import com.saitraders.util.InputSanitizer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -19,7 +20,10 @@ public class ProductService {
     }
 
     public List<Product> searchProducts(String keyword) {
-        return productRepository.findByNameContainingIgnoreCase(keyword);
+        String safeKeyword = InputSanitizer.sanitizeText(keyword, 100);
+        return safeKeyword.isBlank()
+                ? productRepository.findAll()
+                : productRepository.findByNameContainingIgnoreCase(safeKeyword);
     }
 
     public Optional<Product> getProductById(Long id) {
@@ -27,6 +31,12 @@ public class ProductService {
     }
 
     public Product saveProduct(Product product) {
+        if (product == null) {
+            throw new IllegalArgumentException("Product is required.");
+        }
+
+        product.setName(InputSanitizer.sanitizeText(product.getName(), 255));
+        product.setImageUrl(InputSanitizer.sanitizeImageUrl(product.getImageUrl()));
         return productRepository.save(product);
     }
 

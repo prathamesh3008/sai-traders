@@ -6,10 +6,15 @@ com\saitraders\SaiTradersApplication.class
 com\saitraders\service\OrderService$WeightOption.class
 com\saitraders\dto\CheckoutRequest.class
 com\saitraders\entity\Product.class
+com\saitraders\config\WebMvcConfig.class
 com\saitraders\controller\AdminController.class
 com\saitraders\service\OrderService.class
 com\saitraders\service\ProductService.class
+com\saitraders\config\HttpsEnforcementFilter.class
+com\saitraders\config\AdminPasswordInitializer.class
 com\saitraders\entity\Order.class
+com\saitraders\config\SecurityConfig.class
+com\saitraders\config\AdminSessionInterceptor.class
 com\saitraders\repository\OrderRepository.class
 com\saitraders\dto\CheckoutPreviewResponse.class
 com\saitraders\service\OrderService$PreparedCheckoutItem.class
@@ -17,3 +22,5 @@ com\saitraders\repository\ProductRepository.class
 com\saitraders\dto\CheckoutSubmitResponse.class
 com\saitraders\dto\CheckoutItemRequest.class
 com\saitraders\controller\OrderController.class
+com\saitraders\controller\GlobalExceptionHandler.class
+com\saitraders\util\InputSanitizer.class

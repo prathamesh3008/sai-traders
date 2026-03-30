@@ -8,6 +8,7 @@ import com.saitraders.dto.CheckoutSummaryItemResponse;
 import com.saitraders.entity.Order;
 import com.saitraders.entity.Product;
 import com.saitraders.repository.OrderRepository;
+import com.saitraders.util.InputSanitizer;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
@@ -45,7 +46,8 @@ public class OrderService {
     }
 
     public List<Order> searchOrders(String query) {
-        return orderRepository.findByCustomerNameContainingIgnoreCaseOrPhoneContaining(query, query);
+        String safeQuery = InputSanitizer.sanitizeText(query, 100);
+        return orderRepository.findByCustomerNameContainingIgnoreCaseOrPhoneContaining(safeQuery, safeQuery);
     }
 
     public List<Order> filterByStatus(String status) {
@@ -102,6 +104,9 @@ public class OrderService {
 
     public CheckoutSubmitResponse submitCheckout(CheckoutRequest request) {
         validateCheckoutCustomer(request);
+        request.setCustomerName(InputSanitizer.sanitizeText(request.getCustomerName(), 120));
+        request.setPhone(InputSanitizer.sanitizePhone(request.getPhone()));
+        request.setAddress(InputSanitizer.sanitizeText(request.getAddress(), 500));
 
         CheckoutPreviewResponse preview = previewCheckout(request);
         Order order = new Order();
@@ -148,8 +153,7 @@ public class OrderService {
         }
 
         String customerName = request.getCustomerName() == null ? "" : request.getCustomerName().trim();
-        String phone = request.getPhone() == null ? "" : request.getPhone().trim();
-        String address = request.getAddress() == null ? "" : request.getAddress().trim();
+        String phone = InputSanitizer.sanitizePhone(request.getPhone());
 
         if (customerName.isEmpty()) {
             throw new IllegalArgumentException("Full name is required.");
@@ -158,7 +162,6 @@ public class OrderService {
         if (!phone.matches("^[6-9]\\d{9}$")) {
             throw new IllegalArgumentException("Enter a valid 10-digit mobile number.");
         }
-
     }
 
     private String normalizePaymentMethod(String paymentMethod) {
