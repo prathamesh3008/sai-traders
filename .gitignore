@@ -1,0 +1,11 @@
+.shelf/
+.workspace.xml
+target/
+.idea/
+*.iml
+*.log
+*.class
+node_modules/
+uploads/
+.DS_Store
+Thumbs.db
